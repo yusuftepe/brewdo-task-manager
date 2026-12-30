@@ -1,9 +1,10 @@
-const CACHE_NAME = 'task-manager-v3';
+const CACHE_NAME = 'task-manager-v4';
 const STATIC_ASSETS = [
   '/',
   '/index.html',
   '/manifest.json',
-  '/favicon.svg',
+  '/icon-64.png',
+  '/brewdo-maskable.png',
   '/icon-192.png',
   '/icon-512.png'
 ];

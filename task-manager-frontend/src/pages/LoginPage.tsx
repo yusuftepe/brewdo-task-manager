@@ -1,5 +1,6 @@
 import { useState, useEffect } from 'react';
 import { useNavigate } from 'react-router-dom';
+import Brand from '../components/Brand';
 import api, { errorMessage } from '../api/axios';
 import { isTokenValid } from '../utils/auth';
 
@@ -46,7 +47,7 @@ function LoginPage() {
         <div className="auth-page">
             <div className="auth-card">
                 <div className="auth-header">
-                    <div className="auth-logo">✓</div>
+                    <Brand />
                     <h1 className="auth-title">{isRegister ? 'Hesap Oluştur' : 'Giriş Yap'}</h1>
                     <p className="auth-subtitle">
                         {isRegister

@@ -99,30 +99,19 @@ button:disabled { opacity: .5; cursor: wait; }
 }
 .app-header {
   min-height: 58px;
-  padding: 12px max(var(--gutter), (100% - var(--max)) / 2);
+  padding: 9px max(var(--gutter), (100% - var(--max)) / 2);
   border-bottom: 1px solid var(--border);
   flex-wrap: wrap;
 }
 .header-actions { gap: 8px; }
-.brand { gap: 10px; font-size: 16px; font-weight: 600; letter-spacing: -.45px; }
-.brand-icon, .auth-logo {
-  width: 28px;
-  aspect-ratio: 1;
-  background: var(--primary);
-  border-radius: 50% 50% 50% 24%;
-  display: grid;
-  place-items: center;
-  font-size: 0;
-  grid-template: 100% / 100%;
+.brand {
+  gap: 7px;
+  font: 700 26px/1 Georgia, "Times New Roman", serif;
+  letter-spacing: -.055em;
+  color: #3b2118;
 }
-.brand-icon::before, .auth-logo::before {
-  content: "";
-  grid-area: 1 / 1;
-  width: 80%;
-  height: 80%;
-  background: white;
-  mask: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='2.5' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='m3 11 6 6L20 6M13.5 18l6.5-6.5'/%3E%3C/svg%3E") center / contain no-repeat;
-}
+.brand img { width: 40px; height: auto; }
+.brand span span { color: var(--primary); }
 .app-header > button::before, .task-meta > *::before, .edit::before {
   content: "";
   width: 15px;
@@ -307,7 +296,8 @@ progress::-moz-progress-bar { background: var(--green); border-radius: 4px; }
 .auth-page { min-height: 100dvh; padding: 20px; display: grid; place-items: center; }
 .auth-card { width: min(100%, 408px); padding: 32px; }
 .auth-header { margin-bottom: 24px; }
-.auth-logo { width: 36px; margin-bottom: 20px; border-radius: 10px; }
+.auth-header .brand { margin-bottom: 26px; font-size: 36px; gap: 10px; }
+.auth-header .brand img { width: 58px; }
 .auth-title { font-size: 24px; font-weight: 600; letter-spacing: -.8px; }
 .auth-subtitle { font-size: 13px; }
 .auth-toggle { margin-top: 24px; text-align: center; font-size: 13px; color: var(--text-muted); }
@@ -416,8 +406,8 @@ input[type="checkbox"]:checked::after { content: ""; width: 14px; height: 14px; 
   .form-inline .form-input { flex: auto; }
   .form-input { font-size: 16px; }
   .dialog-actions .btn { padding-inline: 10px; }
-  .brand { font-size: 14px; gap: 7px; }
-  .brand-icon { width: 23px; border-radius: 6px; }
+  .brand { font-size: 21px; gap: 5px; }
+  .brand img { width: 33px; }
 }
 @media (pointer: coarse), (max-width: 600px) {
   .edit, .task-card:not(:hover,:focus-within) .edit { opacity: 1; transform: none; }

@@ -1,5 +1,6 @@
 import { useEffect, useRef, useState, type FormEvent, type PointerEvent } from 'react';
 import { Link, useNavigate, useParams } from 'react-router-dom';
+import Brand from '../components/Brand';
 import api, { errorMessage } from '../api/axios';
 import BoardDialog from '../components/BoardDialog';
 import { columns, titles, type Board, type Member, type Status, type Task } from './board';
@@ -146,7 +147,7 @@ function ProjectBoard({ url, demo }: { url: string; demo: boolean }) {
 
     return <>
         <header className="app-header">
-            <div className="brand"><span className="brand-icon">✓</span>Task Manager</div>
+            <Brand />
             {demo ? <button className="btn btn-secondary btn-sm" onClick={() => setBoard(sampleBoard())}>Demoyu sıfırla</button> :
                 <div className="header-actions">
                     <Link className="btn btn-secondary btn-sm" to="/projects">Projelerim</Link>

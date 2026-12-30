@@ -1,6 +1,7 @@
 import { useEffect, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
 import desk from '../assets/mola.webp';
+import Brand from '../components/Brand';
 import api, { errorMessage } from '../api/axios';
 
 interface Project {
@@ -56,10 +57,7 @@ function ProjectsPage() {
         <div>
             {/* Top Navigation */}
             <header className="app-header">
-                <div className="brand">
-                    <div className="brand-icon">✓</div>
-                    <span>Task Manager</span>
-                </div>
+                <Brand />
                 <div className="header-actions">
                     <button className="btn btn-secondary btn-sm" onClick={handleLogout}>
                         Çıkış Yap

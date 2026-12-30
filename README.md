@@ -1,8 +1,8 @@
-# Task Manager
+# <img src="task-manager-frontend/public/icon-192.png" width="48" alt="" align="center"> Brewdo
 
 [![Task Manager CI](https://github.com/yusuftepe/task-manager-fullstack/actions/workflows/ci.yml/badge.svg)](https://github.com/yusuftepe/task-manager-fullstack/actions/workflows/ci.yml)
 
-A shared Kanban board built with **Java 25, Spring Boot, PostgreSQL, React and TypeScript**. Create projects, invite registered users, assign work and move tasks from To Do to Done. The interface is in Turkish.
+Brewdo is a shared Kanban board built with **Java 25, Spring Boot, PostgreSQL, React and TypeScript**. Create projects, invite registered users, assign work and move tasks from To Do to Done. The interface is in Turkish.
 
 **[Try the interactive board](https://yusuftepe.github.io/task-manager-fullstack/)** · [Run the full stack](#run-the-full-stack) · [API](#api) · [Tests](#tests)
 
