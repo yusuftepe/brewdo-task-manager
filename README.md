@@ -6,7 +6,9 @@ A shared Kanban board built with **Java 25, Spring Boot, PostgreSQL, React and T
 
 **[Try the interactive board](https://yusuftepe.github.io/task-manager-fullstack/)** · [Run the full stack](#run-the-full-stack) · [API](#api) · [Tests](#tests)
 
-The demo opens with six sample tasks. Drag a card, select **Düzenle** to edit it or use **Görev ekle** to add one. Changes stay in memory until you refresh. Sign-in, membership management and persistence are available in the full application.
+The sample board opens as Selin. Select **Sadece benimkiler** to see her assignments, then follow **Kayıt akışı** and click **Tamamla**. The greeting changes when Selin finishes her work, even if the team still has tasks left. Turn off the filter to see everyone’s work again.
+
+The demo keeps changes in memory until you refresh. You can also [run it locally](task-manager-frontend/README.md) without a backend. The full app adds sign-in, membership management and persistent storage.
 
 [![Sample board showing six tasks, three team members and completion progress](docs/images/board.png)](https://yusuftepe.github.io/task-manager-fullstack/)
 
@@ -23,6 +25,7 @@ The demo opens with six sample tasks. Drag a card, select **Düzenle** to edit i
 - A project membership connects a user to a project and holds the role. Creating a project also creates its owner in the same transaction.
 - Owners can add existing accounts by email and manage membership. A member can leave. The last owner must add another owner before leaving.
 - Both roles can create, edit, move and delete tasks. An assignment refers to a membership in that project. Removing a member clears their assignments and preserves the tasks.
+- The welcome panel links to the first in-progress task assigned to you, then the first unstarted one. The personal filter updates the column counts while the progress bar tracks the entire team.
 - The board supports drag and drop and button controls. Install the full app as a PWA on localhost or HTTPS. Task operations require the API.
 
 ## Run the full stack

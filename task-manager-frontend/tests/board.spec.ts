@@ -39,3 +39,37 @@ test('phone viewport keeps the form usable and supports keyboard dismissal', asy
     await page.keyboard.press('Escape');
     await expect(page.getByRole('dialog')).not.toBeVisible();
 });
+
+test('personal work can finish before the rest of the team', async ({ page }) => {
+    await page.goto('/');
+    await expect(page.getByText('Merhaba, Selin!')).toBeVisible();
+    await page.getByRole('link', { name: /Kayıt akışı/ }).click();
+    await expect(page.locator('article:target')).toContainText('Kayıt akışı');
+
+    const filter = page.getByRole('checkbox', { name: 'Sadece benimkiler' });
+    await filter.check();
+    await expect(page.getByRole('article')).toHaveCount(2);
+    await expect(page.locator('.task-count:visible')).toHaveText(['0', '1', '1']);
+    await expect(page.getByText('Bekleyen işin yok.')).toBeVisible();
+    await page.getByRole('button', { name: /Tamamla/ }).click();
+
+    await expect(page.locator('.welcome')).toContainText('Eline sağlık, Selin!');
+    await expect(page.locator('.task-count:visible')).toHaveText(['0', '0', '2']);
+    await expect(page.locator('.progress')).toContainText('3 / 6');
+    await expect(page.getByRole('progressbar')).toHaveAttribute('value', '3');
+    await filter.uncheck();
+    await expect(page.getByRole('article')).toHaveCount(6);
+    await expect(page.locator('.task-count:visible')).toHaveText(['2', '1', '3']);
+});
+
+test('the greeting follows the next assigned task on a narrow screen', async ({ page }) => {
+    await page.setViewportSize({ width: 320, height: 720 });
+    await page.goto('/');
+    await page.getByRole('article').filter({ hasText: 'Kayıt akışı' }).getByText('Geri').click();
+    await expect(page.locator('.welcome')).toContainText('Buradan başlayabilirsin');
+    await page.getByRole('link', { name: /Kayıt akışı/ }).click();
+    await expect(page.locator('article:target')).toBeInViewport();
+    await page.locator('article:target').getByText('Başla').click();
+    await expect(page.locator('.welcome')).toContainText('Kaldığın yerden devam et');
+    expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(320);
+});

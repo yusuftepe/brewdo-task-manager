@@ -4,6 +4,7 @@ import api, { errorMessage } from '../api/axios';
 import BoardDialog from '../components/BoardDialog';
 import { columns, titles, type Board, type Member, type Status, type Task } from './board';
 import { sampleBoard } from './demo';
+import desk from '../assets/mola.webp';
 
 type Editor = 'new' | 'member' | Task | null;
 
@@ -129,6 +130,18 @@ function ProjectBoard({ url, demo }: { url: string; demo: boolean }) {
     }
 
     const notice = error && <p className="auth-error" role="alert">{error}</p>;
+    // Presentation only. Keep the board, task order and transitions unchanged.
+    const personal = me ? tasks.filter(task => task.assigneeId === me.id) : [];
+    const inHand = personal.find(task => task.status === 'IN_PROGRESS');
+    const next = inHand ?? personal.find(task => task.status === 'TODO');
+    const caughtUp = personal.length > 0 && !next;
+    const finished = tasks.length > 0 && completed === tasks.length;
+    const firstName = me?.name?.trim().split(/\s+/)[0];
+    const greeting = finished ? 'Hepinizin eline sağlık' : caughtUp ? 'Eline sağlık' : 'Merhaba';
+    const summary = finished ? 'Projede tüm görevler tamamlandı.' :
+        caughtUp ? 'Bu projede sana düşen işler tamam. Bir kahve molası?' :
+        tasks.length ? 'Sana atanmış açık bir görev yok.' : 'İlk adım için küçük bir görev ekleyebilirsin.';
+
     return <>
         <header className="app-header">
             <div className="brand"><span className="brand-icon">✓</span>Task Manager</div>
@@ -142,13 +155,30 @@ function ProjectBoard({ url, demo }: { url: string; demo: boolean }) {
         </header>
         <main className="page-container board">
             {demo && <p className="demo-note">Örnek pano · Değişiklikler yalnızca bu sekmede tutulur ve sayfa yenilenince sıfırlanır.</p>}
+            <section className="welcome" aria-label="Kişisel özet">
+                <div className="welcome-copy" aria-live="polite" aria-atomic="true">
+                    <h2>{greeting}{!finished && firstName && <>, <em>{firstName}</em></>}!</h2>
+                    {next ? (
+                        <p className="resume">
+                            {inHand ? 'Kaldığın yerden devam et' : 'Buradan başlayabilirsin'}
+                            <a href={`#task-${next.id}`}>{next.title} <span aria-hidden="true">↘</span></a>
+                        </p>
+                    ) : <p>{summary}</p>}
+                </div>
+                <img src={desk} alt="" width="1080" height="360" draggable="false" />
+            </section>
             <div className="page-title-row">
                 <div><h1 className="page-title">{project.name}</h1><p className="page-subtitle">{project.description}</p></div>
-                <button className="btn btn-primary" disabled={busy} onClick={() => open('new')}>+ Görev ekle</button>
+                <div className="board-actions">
+                    {me && <label className="personal-filter">
+                        <input type="checkbox" /> Sadece benimkiler
+                    </label>}
+                    <button className="btn btn-primary" disabled={busy} onClick={() => open('new')}>+ Görev ekle</button>
+                </div>
             </div>
             <div className="members-bar">
-                {members.map(m => <span className="member-chip" key={m.id} title={m.email}>
-                    <span className="member-avatar">{(m.name || m.email).slice(0, 1).toUpperCase()}</span>
+                {members.map((m, position) => <span className="member-chip" key={m.id} title={m.email}>
+                    <span className="member-avatar" aria-hidden="true" data-tone={position % 3}>{(m.name || m.email).slice(0, 1).toUpperCase()}</span>
                     {m.name || m.email}
                     {m.role === 'OWNER' && <span className="badge-owner">Sahip</span>}
                     {!demo && (owner || m.currentUser) && (m.role !== 'OWNER' || members.filter(p => p.role === 'OWNER').length > 1) &&
@@ -156,20 +186,29 @@ function ProjectBoard({ url, demo }: { url: string; demo: boolean }) {
                             onClick={() => removeMember(m)}>×</button>}
                 </span>)}
                 {owner && !demo && <button className="btn btn-secondary btn-sm" disabled={busy} onClick={() => open('member')}>+ Üye ekle</button>}
-                <div className="progress">{completed} / {tasks.length} tamamlandı
-                    <progress aria-label="Tamamlanan görevler" value={completed} max={tasks.length || 1} /></div>
+                <div className="progress" role="status" aria-atomic="true">
+                    <span>Ekip ilerlemesi <strong>{completed} / {tasks.length}</strong></span>
+                    <progress aria-label="Tamamlanan görevler" value={completed} max={tasks.length || 1} />
+                </div>
             </div>
             {!editor && notice}
             <div className="kanban-board">
                 {columns.map((status, index) => {
                     const cards = tasks.filter(t => t.status === status);
+                    const mine = personal.filter(task => task.status === status).length;
                     return <section key={status} data-status={status} className={'kanban-col' + (over === status ? ' is-drag-over' : '')}>
-                        <h2 className={'kanban-col-header ' + status}>{titles[status]}<span className="task-count">{cards.length}</span></h2>
+                        <h2 className={'kanban-col-header ' + status}>{titles[status]}
+                            <span className="task-count team-count">{cards.length}</span>
+                            <span className="task-count mine-count">{mine}</span></h2>
                         <div className="task-list">
-                            {!cards.length && <p className="empty-state">Henüz görev yok</p>}
+                            {!cards.length && <p className="empty-state team-count">Henüz görev yok</p>}
+                            {!mine && <p className="empty-state mine-count">{index === 0 ? 'Bekleyen işin yok.' :
+                                index === 1 ? 'Şu anda açık bir işin yok.' : 'Bitirdiğin işler burada görünecek.'}</p>}
                             {cards.map(task => {
-                                const person = members.find(m => m.id === task.assigneeId);
-                                return <article className="task-card" key={task.id} onPointerDown={start}
+                                const position = members.findIndex(m => m.id === task.assigneeId);
+                                const person = members[position];
+                                return <article className="task-card" id={`task-${task.id}`} tabIndex={-1}
+                                    data-mine={person?.currentUser || false} data-next={next?.id === task.id} key={task.id} onPointerDown={start}
                                     onPointerMove={event => {
                                         const d = drag.current;
                                         if (!d || d.pointer !== event.pointerId) return;
@@ -183,12 +222,20 @@ function ProjectBoard({ url, demo }: { url: string; demo: boolean }) {
                                         drag.current = null; setOver(null);
                                     }}>
                                     <div className="task-card-top">
-                                        <h3 className="task-title">{task.title}</h3>
-                                        <button disabled={busy} className="edit" onClick={() => open(task)}>Düzenle</button>
+                                        <h3 className="task-title">
+                                            {status === 'DONE' && <span className="done-mark" aria-hidden="true">✓</span>}
+                                            {task.title}
+                                        </h3>
+                                        <button disabled={busy} className="edit" title="Düzenle" onClick={() => open(task)}>Düzenle</button>
                                     </div>
                                     {task.description && <p className="task-desc">{task.description}</p>}
                                     <div className="task-meta">
-                                        <span>{person ? person.name || person.email : 'Atanmamış'}</span>
+                                        <span>
+                                            {person && <span className="member-avatar" aria-hidden="true" data-tone={position % 3}>
+                                                {(person.name || person.email).slice(0, 1).toUpperCase()}
+                                            </span>}
+                                            {person ? person.name || person.email : 'Atanmamış'}
+                                        </span>
                                         {task.dueDate && <time dateTime={task.dueDate} title="Son tarih">
                                             {new Date(task.dueDate + 'T00:00:00').toLocaleDateString('tr-TR', { day: 'numeric', month: 'short', year: 'numeric' })}
                                         </time>}
