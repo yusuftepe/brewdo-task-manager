@@ -206,8 +206,8 @@ progress::-webkit-progress-value { background: var(--green); border-radius: 4px;
 progress::-moz-progress-bar { background: var(--green); border-radius: 4px; }
 
 /* Board */
-.flight-bean, .flight-drop { transform: scale(0); }
-.flight-steam { opacity: 0; }
+.flight-bean { transform: scale(0); }
+.flight-ripple, .flight-steam { opacity: 0; }
 .coffee-flight { position: absolute; top: 0; left: 0; z-index: 3; overflow: visible; pointer-events: none; opacity: 0; }
 .kanban-board { position: relative; display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 18px; margin-top: 20px; }
 .kanban-col { min-width: 0; border-radius: 12px; transition: background-color var(--speed), outline-color var(--speed); }

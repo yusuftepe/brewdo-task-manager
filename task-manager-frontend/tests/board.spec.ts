@@ -90,19 +90,33 @@ test('coffee illustrations follow a task forward and back with motion reduced', 
     await expect(task.locator('.coffee-steam')).toHaveCount(0);
 });
 
-test('moving forward pours beans on click and drop, going back clears the effect', async ({ page }) => {
+test('starting brews coffee, completing pours it, and undo cancels the animation', async ({ page }) => {
     await page.emulateMedia({ reducedMotion: 'no-preference' });
     await page.goto('/');
     const flight = page.locator('.coffee-flight');
     const task = page.getByRole('article').filter({ hasText: 'Bildirim tercihleri' });
-    const flying = () => flight.evaluate(el =>
-        Array.from(el.querySelectorAll('.flight-bean')).filter(bean => bean.getAnimations().length).length);
+    const playing = (selector: string) => flight.locator(selector).evaluateAll(nodes =>
+        nodes.filter(node => node.getAnimations().length).length);
     await task.getByRole('button', { name: 'Başla' }).click();
-    expect(await flying()).toBe(5);
+    expect(await playing('.flight-bean')).toBe(5);
+    expect(await playing('.flight-drip')).toBe(4);
+    expect(await playing('.flight-stream')).toBe(0);
+    await task.getByRole('button', { name: 'Tamamla' }).click();
+    expect(await playing('.flight-bean')).toBe(0);
+    expect(await playing('.flight-pitcher, .flight-stream, .flight-steam')).toBe(3);
     await task.getByRole('button', { name: /Geri/ }).click();
-    expect(await flying()).toBe(0);
-    await task.dragTo(page.locator('[data-status=DONE]'));
-    expect(await flying()).toBe(5);
+    expect(await playing('.flight-serve, .flight-brew')).toBe(0);
     await expect(flight).toHaveCSS('opacity', '0');
+});
+
+test('dropping directly into Done pours into the cup and restores the task icon', async ({ page }) => {
+    await page.emulateMedia({ reducedMotion: 'no-preference' });
+    await page.goto('/');
+    const task = page.getByRole('article').filter({ hasText: 'Bildirim tercihleri' });
+    await task.dragTo(page.locator('[data-status=DONE]'));
+    await expect(page.locator('.flight-serve')).toHaveCSS('opacity', '1');
+    await expect(page.locator('.flight-brew')).toHaveCSS('opacity', '0');
+    await expect(page.locator('.coffee-flight')).toHaveCSS('opacity', '0');
     await expect(task.locator('.coffee')).toHaveCSS('opacity', '1');
+    await expect.poll(() => page.locator('.coffee-flight').evaluate(el => el.getAnimations({ subtree: true }).length)).toBe(0);
 });
