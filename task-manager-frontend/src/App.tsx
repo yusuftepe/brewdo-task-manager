@@ -5,6 +5,7 @@ import ProjectBoardPage from './pages/ProjectBoardPage';
 import ProtectedRoute from './components/ProtectedRoute';
 
 function App() {
+    if (import.meta.env.MODE === 'demo') return <ProjectBoardPage demo />;
     return (
         <Routes>
             <Route path="/login" element={<LoginPage />} />

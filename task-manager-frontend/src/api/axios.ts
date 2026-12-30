@@ -1,7 +1,7 @@
 import axios from 'axios';
 
 const api = axios.create({
-    baseURL: 'http://localhost:8080/api',
+    baseURL: import.meta.env.VITE_API_URL || '/api',
 });
 
 api.interceptors.request.use((config) => {
@@ -17,7 +17,7 @@ api.interceptors.response.use(
     (error) => {
         if (
             error.response &&
-            (error.response.status === 401 || error.response.status === 403) &&
+            error.response.status === 401 &&
             !error.config?.url?.includes('/users/login')
         ) {
             localStorage.removeItem('token');
@@ -30,3 +30,9 @@ api.interceptors.response.use(
 );
 
 export default api;
+
+export function errorMessage(error: unknown, fallback: string) {
+    if (!axios.isAxiosError(error)) return fallback;
+    if (!error.response) return 'Sunucuya ulaşılamıyor. Bağlantınızı kontrol edin.';
+    return error.response.data?.message || fallback;
+}

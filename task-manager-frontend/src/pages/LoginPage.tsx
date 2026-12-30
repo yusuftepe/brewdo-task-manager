@@ -1,7 +1,6 @@
 import { useState, useEffect } from 'react';
 import { useNavigate } from 'react-router-dom';
-import axios from 'axios';
-import api from '../api/axios';
+import api, { errorMessage } from '../api/axios';
 import { isTokenValid } from '../utils/auth';
 
 function LoginPage() {
@@ -10,7 +9,6 @@ function LoginPage() {
     const [email, setEmail] = useState('');
     const [password, setPassword] = useState('');
     const [error, setError] = useState('');
-    const [successMessage, setSuccessMessage] = useState('');
     const [loading, setLoading] = useState(false);
     const navigate = useNavigate();
 
@@ -24,7 +22,6 @@ function LoginPage() {
     const handleSubmit = async (e: React.FormEvent) => {
         e.preventDefault();
         setError('');
-        setSuccessMessage('');
         setLoading(true);
 
         try {
@@ -39,16 +36,7 @@ function LoginPage() {
                 navigate('/projects');
             }
         } catch (err: unknown) {
-            if (isRegister) {
-                if (axios.isAxiosError(err) && err.response?.data) {
-                    const data = err.response.data as { message?: string };
-                    setError(data.message || 'Kayıt işlemi başarısız. Lütfen bilgilerinizi kontrol edin.');
-                } else {
-                    setError('Kayıt işlemi başarısız. Lütfen bilgilerinizi kontrol edin.');
-                }
-            } else {
-                setError('Email veya şifre hatalı.');
-            }
+            setError(errorMessage(err, isRegister ? 'Kayıt işlemi başarısız.' : 'Giriş yapılamadı.'));
         } finally {
             setLoading(false);
         }
@@ -68,24 +56,15 @@ function LoginPage() {
                 </div>
 
                 {error && <div className="auth-error">{error}</div>}
-                {successMessage && (
-                    <div
-                        className="auth-error"
-                        style={{ backgroundColor: '#f0fdf4', color: '#15803d', borderColor: '#bbf7d0' }}
-                    >
-                        {successMessage}
-                    </div>
-                )}
-
                 <form className="auth-form" onSubmit={handleSubmit}>
                     {isRegister && (
                         <div className="auth-field">
-                            <label className="auth-label">Ad Soyad</label>
+                            <label className="auth-label" htmlFor="name">Ad Soyad</label>
                             <input
                                 className="form-input"
                                 type="text"
                                 placeholder="Adınız Soyadınız"
-                                value={name}
+                                id="name" value={name}
                                 onChange={(e) => setName(e.target.value)}
                                 required
                             />
@@ -93,24 +72,24 @@ function LoginPage() {
                     )}
 
                     <div className="auth-field">
-                        <label className="auth-label">Email Adresi</label>
+                        <label className="auth-label" htmlFor="email">Email Adresi</label>
                         <input
                             className="form-input"
                             type="email"
                             placeholder="ornek@mail.com"
-                            value={email}
+                            id="email" value={email}
                             onChange={(e) => setEmail(e.target.value)}
                             required
                         />
                     </div>
 
                     <div className="auth-field">
-                        <label className="auth-label">Şifre</label>
+                        <label className="auth-label" htmlFor="password">Şifre</label>
                         <input
                             className="form-input"
-                            type="password"
-                            placeholder="••••••••"
-                            value={password}
+                            type="password" minLength={isRegister ? 8 : undefined} maxLength={isRegister ? 72 : undefined} autoComplete={isRegister ? "new-password" : "current-password"}
+                            placeholder={isRegister ? 'En az 8 karakter' : '••••••••'}
+                            id="password" value={password}
                             onChange={(e) => setPassword(e.target.value)}
                             required
                         />

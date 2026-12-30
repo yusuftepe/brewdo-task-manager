@@ -1,7 +1,6 @@
-import { useEffect, useState, useCallback } from 'react';
+import { useEffect, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
-import axios from 'axios';
-import api from '../api/axios';
+import api, { errorMessage } from '../api/axios';
 
 interface Project {
     id: number;
@@ -13,6 +12,7 @@ function ProjectsPage() {
     const [projects, setProjects] = useState<Project[]>([]);
     const [name, setName] = useState('');
     const [description, setDescription] = useState('');
+    const [error, setError] = useState('');
     const [loading, setLoading] = useState(true);
     const [submitting, setSubmitting] = useState(false);
     const navigate = useNavigate();
@@ -22,44 +22,16 @@ function ProjectsPage() {
         navigate('/login');
     };
 
-    const fetchProjects = useCallback(async () => {
-        try {
-            const response = await api.get('/projects');
-            setProjects(response.data as Project[]);
-        } catch (err: unknown) {
-            if (axios.isAxiosError(err) && err.response && (err.response.status === 401 || err.response.status === 403)) {
-                localStorage.removeItem('token');
-                navigate('/login');
-            }
-        } finally {
-            setLoading(false);
-        }
-    }, [navigate]);
-
     useEffect(() => {
-        let isMounted = true;
-        const load = async () => {
-            try {
-                const response = await api.get('/projects');
-                if (isMounted) {
-                    setProjects(response.data as Project[]);
-                }
-            } catch (err: unknown) {
-                if (isMounted && axios.isAxiosError(err) && err.response && (err.response.status === 401 || err.response.status === 403)) {
-                    localStorage.removeItem('token');
-                    navigate('/login');
-                }
-            } finally {
-                if (isMounted) {
-                    setLoading(false);
-                }
-            }
-        };
-        load();
-        return () => {
-            isMounted = false;
-        };
-    }, [navigate]);
+        const controller = new AbortController();
+        api.get<Project[]>('/projects', { signal: controller.signal })
+            .then(response => setProjects(response.data))
+            .catch(err => {
+                if (!controller.signal.aborted) setError(errorMessage(err, 'Projeler yüklenemedi.'));
+            })
+            .finally(() => { if (!controller.signal.aborted) setLoading(false); });
+        return () => controller.abort();
+    }, []);
 
     const handleCreate = async (e: React.FormEvent) => {
         e.preventDefault();
@@ -67,15 +39,13 @@ function ProjectsPage() {
 
         setSubmitting(true);
         try {
-            await api.post('/projects', { name, description });
+            setError('');
+            const response = await api.post<Project>('/projects', { name, description });
+            setProjects(prev => [...prev, response.data]);
             setName('');
             setDescription('');
-            fetchProjects();
         } catch (err: unknown) {
-            if (axios.isAxiosError(err) && err.response && (err.response.status === 401 || err.response.status === 403)) {
-                localStorage.removeItem('token');
-                navigate('/login');
-            }
+            setError(errorMessage(err, 'Proje oluşturulamadı.'));
         } finally {
             setSubmitting(false);
         }
@@ -114,26 +84,26 @@ function ProjectsPage() {
                         <input
                             className="form-input"
                             placeholder="Proje Adı (örn: E-Ticaret Platformu)"
-                            value={name}
+                            maxLength={100} value={name}
                             onChange={(e) => setName(e.target.value)}
                             required
                         />
                         <input
                             className="form-input"
                             placeholder="Açıklama (opsiyonel)"
-                            value={description}
+                            maxLength={255} value={description}
                             onChange={(e) => setDescription(e.target.value)}
                         />
-                        <button type="submit" className="btn btn-primary" disabled={submitting}>
+                        <button type="submit" className="btn btn-primary" disabled={submitting || loading}>
                             {submitting ? 'Ekleniyor...' : '+ Proje Oluştur'}
                         </button>
                     </form>
                 </div>
 
-                {/* Projects List */}
+                {error && <p className="auth-error" role="alert">{error}</p>}
                 {loading ? (
                     <div className="empty-state">Projeler yükleniyor...</div>
-                ) : projects.length === 0 ? (
+                ) : projects.length === 0 && !error ? (
                     <div className="card empty-state">
                         <p style={{ fontSize: '1.1rem', fontWeight: 600, marginBottom: '6px' }}>
                             Henüz bir projeniz yok

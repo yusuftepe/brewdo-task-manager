@@ -1,5 +1,7 @@
 package com.yusuf.taskmanager.controller;
 
+import jakarta.validation.Valid;
+import jakarta.validation.constraints.*;
 import com.yusuf.taskmanager.entity.Project;
 import com.yusuf.taskmanager.entity.ProjectMember;
 import com.yusuf.taskmanager.service.ProjectService;
@@ -19,12 +21,13 @@ public class ProjectController {
     }
 
     @PostMapping
-    public Project createProject(@RequestBody CreateProjectRequest request) {
+    public Project createProject(@Valid @RequestBody CreateProjectRequest request) {
         String email = (String) SecurityContextHolder.getContext().getAuthentication().getPrincipal();
         return projectService.createProject(request.name(), request.description(), email);
     }
 
-    public record CreateProjectRequest(String name, String description) {}
+    public record CreateProjectRequest(@NotBlank(message = "Proje adı gerekli.") @Size(max = 100) String name,
+                                       @Size(max = 255) String description) {}
 
     @GetMapping
     public List<Project> getMyProjects() {
@@ -47,7 +50,7 @@ public class ProjectController {
     @PostMapping("/{projectId}/members")
     public ProjectService.ProjectMemberResponse addMember(
             @PathVariable Long projectId,
-            @RequestBody AddMemberRequest request
+            @Valid @RequestBody AddMemberRequest request
     ) {
         String email = (String) SecurityContextHolder.getContext().getAuthentication().getPrincipal();
         return projectService.addMember(projectId, request.email(), request.role(), email);
@@ -62,5 +65,5 @@ public class ProjectController {
         projectService.removeMember(projectId, memberId, email);
     }
 
-    public record AddMemberRequest(String email, ProjectMember.Role role) {}
+    public record AddMemberRequest(@NotBlank @Email @Size(max = 254) String email, ProjectMember.Role role) {}
 }

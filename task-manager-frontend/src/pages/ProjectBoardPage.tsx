@@ -1,550 +1,234 @@
-import { useEffect, useState, useCallback, useRef } from 'react';
-import { useParams, useNavigate } from 'react-router-dom';
-import axios from 'axios';
-import api from '../api/axios';
+import { useEffect, useRef, useState, type FormEvent, type PointerEvent } from 'react';
+import { Link, useNavigate, useParams } from 'react-router-dom';
+import api, { errorMessage } from '../api/axios';
+import BoardDialog from '../components/BoardDialog';
+import { columns, titles, type Board, type Member, type Status, type Task } from './board';
+import { sampleBoard } from './demo';
 
-type Status = 'TODO' | 'IN_PROGRESS' | 'DONE';
+type Editor = 'new' | 'member' | Task | null;
 
-interface Task {
-    id: number;
-    title: string;
-    description: string;
-    status: Status;
-}
-
-interface ProjectInfo {
-    id: number;
-    name: string;
-    description: string;
-}
-
-interface ProjectMember {
-    id: number;
-    userId: number;
-    email: string;
-    name: string;
-    role: 'OWNER' | 'MEMBER';
-}
-
-const STATUS_CONFIG: Record<Status, { title: string }> = {
-    TODO: { title: 'Yapılacak' },
-    IN_PROGRESS: { title: 'Devam Ediyor' },
-    DONE: { title: 'Tamamlandı' },
-};
-
-const STATUS_KEYS: Status[] = ['TODO', 'IN_PROGRESS', 'DONE'];
-
-function ProjectBoardPage() {
+export default function ProjectBoardPage({ demo = false }: { demo?: boolean }) {
     const { id } = useParams();
+    return <ProjectBoard key={id} demo={demo} url={`/projects/${id}`} />;
+}
+
+function ProjectBoard({ url, demo }: { url: string; demo: boolean }) {
     const navigate = useNavigate();
-
-    const [project, setProject] = useState<ProjectInfo | null>(null);
-    const [members, setMembers] = useState<ProjectMember[]>([]);
-    const [tasks, setTasks] = useState<Task[]>([]);
-    const [title, setTitle] = useState('');
-    const [description, setDescription] = useState('');
-    const [loading, setLoading] = useState(true);
-    const [submittingTask, setSubmittingTask] = useState(false);
-
-    // Pointer-based task dragging state
-    const pointerDragRef = useRef<{
-        taskId: number;
-        pointerId: number;
-        startX: number;
-        startY: number;
-        hasMoved: boolean;
-    } | null>(null);
-    const [draggedTaskId, setDraggedTaskId] = useState<number | null>(null);
-    const [dragOverColumn, setDragOverColumn] = useState<Status | null>(null);
-
-    // Modal state for adding member
-    const [showMemberModal, setShowMemberModal] = useState(false);
-    const [newMemberEmail, setNewMemberEmail] = useState('');
-    const [newMemberRole, setNewMemberRole] = useState<'MEMBER' | 'OWNER'>('MEMBER');
-    const [memberError, setMemberError] = useState('');
-    const [submittingMember, setSubmittingMember] = useState(false);
-
-    const handleLogout = () => {
-        localStorage.removeItem('token');
-        navigate('/login');
-    };
-
-    const fetchTasks = useCallback(async () => {
-        try {
-            const response = await api.get(`/projects/${id}/tasks`);
-            setTasks(response.data as Task[]);
-        } catch (err: unknown) {
-            if (axios.isAxiosError(err) && err.response && (err.response.status === 401 || err.response.status === 403)) {
-                localStorage.removeItem('token');
-                navigate('/login');
-            }
-        }
-    }, [id, navigate]);
-
-    const fetchMembers = useCallback(async () => {
-        try {
-            const response = await api.get(`/projects/${id}/members`);
-            setMembers(response.data as ProjectMember[]);
-        } catch (err: unknown) {
-            console.error('Üyeler yüklenemedi', err);
-        }
-    }, [id]);
+    const [board, setBoard] = useState<Board | null>(() => demo ? sampleBoard() : null);
+    const [error, setError] = useState('');
+    const [editor, setEditor] = useState<Editor>(null);
+    const [busy, setBusy] = useState(false);
+    const [over, setOver] = useState<Status | null>(null);
+    const drag = useRef<{ x: number; y: number; pointer: number; moving: boolean } | null>(null);
 
     useEffect(() => {
-        let isMounted = true;
+        if (demo) return;
+        const controller = new AbortController();
+        const options = { signal: controller.signal };
+        Promise.all([
+            api.get<Board['project']>(url, options),
+            api.get<Member[]>(url + '/members', options),
+            api.get<Task[]>(url + '/tasks', options),
+        ]).then(([project, members, tasks]) => {
+            if (!controller.signal.aborted) setBoard({ project: project.data, members: members.data, tasks: tasks.data });
+        }).catch(err => {
+            if (!controller.signal.aborted) setError(errorMessage(err, 'Pano yüklenemedi.'));
+        });
+        return () => controller.abort();
+    }, [url, demo]);
 
-        const loadData = async () => {
-            try {
-                const [projRes, membersRes, tasksRes] = await Promise.all([
-                    api.get(`/projects/${id}`),
-                    api.get(`/projects/${id}/members`),
-                    api.get(`/projects/${id}/tasks`),
-                ]);
-                if (isMounted) {
-                    setProject(projRes.data as ProjectInfo);
-                    setMembers(membersRes.data as ProjectMember[]);
-                    setTasks(tasksRes.data as Task[]);
-                }
-            } catch (err: unknown) {
-                if (isMounted && axios.isAxiosError(err) && err.response && (err.response.status === 401 || err.response.status === 403)) {
-                    localStorage.removeItem('token');
-                    navigate('/login');
-                }
-            } finally {
-                if (isMounted) {
-                    setLoading(false);
-                }
-            }
-        };
+    if (!board) return <main className="page-container">
+        <p role="status">{error || 'Pano yükleniyor…'}</p>
+        {error && <Link to="/projects">Projelere dön</Link>}
+    </main>;
 
-        loadData();
+    const { project, tasks, members } = board;
+    const me = members.find(m => m.currentUser);
+    const owner = me?.role === 'OWNER';
+    const editing = typeof editor === 'object' ? editor : null;
+    const completed = tasks.filter(t => t.status === 'DONE').length;
+    const open = (next: Editor) => { setError(''); setEditor(next); };
 
-        return () => {
-            isMounted = false;
-        };
-    }, [id, navigate]);
-
-    const handleCreateTask = async (e: React.FormEvent) => {
-        e.preventDefault();
-        if (!title.trim()) return;
-
-        setSubmittingTask(true);
+    async function run(change: () => Promise<void>) {
+        if (busy) return;
+        setBusy(true);
+        setError('');
         try {
-            await api.post(`/projects/${id}/tasks`, { title, description });
-            setTitle('');
-            setDescription('');
-            fetchTasks();
-        } catch (err: unknown) {
-            if (axios.isAxiosError(err) && err.response && (err.response.status === 401 || err.response.status === 403)) {
-                localStorage.removeItem('token');
-                navigate('/login');
-            }
+            await change();
+            setEditor(null);
+        } catch (err) {
+            setError(errorMessage(err, 'İşlem tamamlanamadı. Tekrar deneyin.'));
         } finally {
-            setSubmittingTask(false);
+            setBusy(false);
         }
-    };
+    }
 
-    const handleAddMember = async (e: React.FormEvent) => {
-        e.preventDefault();
-        setMemberError('');
-        if (!newMemberEmail.trim()) return;
-
-        setSubmittingMember(true);
-        try {
-            await api.post(`/projects/${id}/members`, {
-                email: newMemberEmail.trim(),
-                role: newMemberRole,
+    function submit(event: FormEvent<HTMLFormElement>) {
+        event.preventDefault();
+        const data = new FormData(event.currentTarget);
+        const value = (key: string) => String(data.get(key) || '').trim();
+        if (editor === 'member') {
+            return run(async () => {
+                const result = await api.post<Member>(url + '/members', { email: value('email'), role: value('role') });
+                setBoard({ project, tasks, members: [...members, result.data] });
             });
-            setNewMemberEmail('');
-            setShowMemberModal(false);
-            fetchMembers();
-        } catch (err: unknown) {
-            if (axios.isAxiosError(err) && err.response?.data) {
-                const data = err.response.data as { message?: string };
-                setMemberError(data.message || 'Üye eklenemedi. Kullanıcının kayıtlı olduğundan ve projede bulunmadığından emin olun.');
+        }
+        const fields = { title: value('title'), description: value('description'),
+            assigneeId: Number(value('assigneeId')) || null, dueDate: value('dueDate') || null };
+        if (!fields.title) return setError('Görev başlığı gerekli.');
+        return run(async () => {
+            let saved: Task;
+            if (demo) {
+                saved = { ...fields, id: editing?.id ?? Date.now(), status: editing?.status ?? 'TODO' };
             } else {
-                setMemberError('Üye eklenemedi. Kullanıcının kayıtlı olduğundan ve projede bulunmadığından emin olun.');
+                const result = editing ? await api.put<Task>(url + '/tasks/' + editing.id, fields)
+                    : await api.post<Task>(url + '/tasks', fields);
+                saved = result.data;
             }
-        } finally {
-            setSubmittingMember(false);
-        }
-    };
+            setBoard({ project, members, tasks: editing ?
+                tasks.map(t => t.id === saved.id ? saved : t) : [...tasks, saved] });
+        });
+    }
 
-    const handleRemoveMember = async (memberId: number) => {
-        if (!confirm('Bu üyeyi projeden çıkarmak istediğinize emin misiniz?')) return;
-        try {
-            await api.delete(`/projects/${id}/members/${memberId}`);
-            fetchMembers();
-        } catch (err: unknown) {
-            if (axios.isAxiosError(err) && err.response?.data) {
-                const data = err.response.data as { message?: string };
-                alert(data.message || 'Üye çıkarılamadı.');
-            } else {
-                alert('Üye çıkarılamadı.');
-            }
-        }
-    };
+    function remove(task: Task) {
+        if (!confirm('“' + task.title + '” görevi silinsin mi?')) return;
+        return run(async () => {
+            if (!demo) await api.delete(url + '/tasks/' + task.id);
+            setBoard({ project, members, tasks: tasks.filter(t => t.id !== task.id) });
+        });
+    }
 
-    // Status changer (used by both click buttons and drag & drop)
-    const changeTaskStatus = async (taskId: number, newStatus: Status) => {
-        const targetTask = tasks.find((t) => t.id === taskId);
-        if (!targetTask || targetTask.status === newStatus) return;
+    function removeMember(member: Member) {
+        if (!confirm(member.currentUser ? 'Projeden ayrılmak istiyor musunuz?' : member.name + ' projeden çıkarılsın mı?')) return;
+        return run(async () => {
+            await api.delete(url + '/members/' + member.id);
+            if (member.currentUser) return void navigate('/projects', { replace: true });
+            setBoard({ project, members: members.filter(m => m.id !== member.id),
+                tasks: tasks.map(t => t.assigneeId === member.id ? { ...t, assigneeId: null } : t) });
+        });
+    }
 
-        // Optimistic UI update
-        setTasks((prev) =>
-            prev.map((t) => (t.id === taskId ? { ...t, status: newStatus } : t))
-        );
+    function move(task: Task, status: Status) {
+        if (task.status === status) return;
+        return run(async () => {
+            const saved = demo ? { ...task, status } :
+                (await api.patch<Task>(url + '/tasks/' + task.id + '/status', { status })).data;
+            setBoard({ project, members, tasks: tasks.map(t => t.id === task.id ? saved : t) });
+        });
+    }
 
-        try {
-            await api.patch(`/projects/${id}/tasks/${taskId}/status`, { status: newStatus });
-        } catch (err: unknown) {
-            console.error('Görev durumu güncellenemedi:', err);
-            if (axios.isAxiosError(err)) {
-                if (err.response && (err.response.status === 401 || err.response.status === 403)) {
-                    localStorage.removeItem('token');
-                    navigate('/login');
-                    return;
-                }
-                const serverMsg = (err.response?.data as { message?: string })?.message;
-                alert('Görev taşınamadı: ' + (serverMsg || err.message));
-            } else {
-                alert('Görev güncellenirken beklenmedik bir hata oluştu.');
-            }
-            fetchTasks();
-        }
-    };
+    function target(event: PointerEvent) {
+        const col = document.elementFromPoint(event.clientX, event.clientY)?.closest<HTMLElement>('[data-status]');
+        return columns.find(c => c === col?.dataset.status) ?? null;
+    }
 
-    const getColumnAtPointer = (clientX: number, clientY: number): Status | null => {
-        const element = document.elementFromPoint(clientX, clientY);
-        if (!(element instanceof Element)) return null;
+    function start(event: PointerEvent<HTMLElement>) {
+        if (busy || !event.isPrimary || event.button !== 0 || (event.target as Element).closest('button,select')) return;
+        event.currentTarget.setPointerCapture(event.pointerId);
+        drag.current = { pointer: event.pointerId, x: event.clientX, y: event.clientY, moving: false };
+    }
 
-        const status = element.closest<HTMLElement>('.kanban-col')?.dataset.status as Status | undefined;
-        return status && STATUS_KEYS.includes(status) ? status : null;
-    };
-
-    const finishPointerDrag = (e: React.PointerEvent<HTMLDivElement>, shouldMove: boolean) => {
-        const pointerDrag = pointerDragRef.current;
-        if (!pointerDrag || pointerDrag.pointerId !== e.pointerId) return;
-
-        const targetStatus = getColumnAtPointer(e.clientX, e.clientY);
-        if (e.currentTarget.hasPointerCapture(e.pointerId)) {
-            e.currentTarget.releasePointerCapture(e.pointerId);
-        }
-
-        pointerDragRef.current = null;
-        setDraggedTaskId(null);
-        setDragOverColumn(null);
-
-        if (shouldMove && pointerDrag.hasMoved && targetStatus) {
-            changeTaskStatus(pointerDrag.taskId, targetStatus);
-        }
-    };
-
-    const handleTaskPointerDown = (e: React.PointerEvent<HTMLDivElement>, taskId: number) => {
-        if (e.button !== 0 || (e.target instanceof Element && e.target.closest('button, input, select, textarea, a'))) {
-            return;
-        }
-
-        pointerDragRef.current = {
-            taskId,
-            pointerId: e.pointerId,
-            startX: e.clientX,
-            startY: e.clientY,
-            hasMoved: false,
-        };
-        e.currentTarget.setPointerCapture(e.pointerId);
-    };
-
-    const handleTaskPointerMove = (e: React.PointerEvent<HTMLDivElement>) => {
-        const pointerDrag = pointerDragRef.current;
-        if (!pointerDrag || pointerDrag.pointerId !== e.pointerId) return;
-
-        if (!pointerDrag.hasMoved) {
-            const distance = Math.hypot(e.clientX - pointerDrag.startX, e.clientY - pointerDrag.startY);
-            if (distance < 8) return;
-
-            pointerDrag.hasMoved = true;
-            setDraggedTaskId(pointerDrag.taskId);
-        }
-
-        const targetStatus = getColumnAtPointer(e.clientX, e.clientY);
-        setDragOverColumn((current) => (current === targetStatus ? current : targetStatus));
-    };
-
-    return (
-        <div>
-            {/* Top Navigation */}
-            <header className="app-header">
-                <div style={{ display: 'flex', alignItems: 'center', gap: '16px' }}>
-                    <button
-                        className="btn btn-secondary btn-sm"
-                        onClick={() => navigate('/projects')}
-                    >
-                        ← Projelere Dön
-                    </button>
-                    <div className="brand">
-                        <div className="brand-icon">✓</div>
-                        <span>{project ? project.name : 'Proje Panosu'}</span>
-                    </div>
-                </div>
-
+    const notice = error && <p className="auth-error" role="alert">{error}</p>;
+    return <>
+        <header className="app-header">
+            <div className="brand"><span className="brand-icon">✓</span>Task Manager</div>
+            {demo ? <button className="btn btn-secondary btn-sm" onClick={() => setBoard(sampleBoard())}>Demoyu sıfırla</button> :
                 <div className="header-actions">
-                    <button className="btn btn-secondary btn-sm" onClick={handleLogout}>
-                        Çıkış Yap
-                    </button>
-                </div>
-            </header>
-
-            {/* Main Content */}
-            <main className="page-container">
-                {/* Project Details & Members Section */}
-                <div className="card" style={{ marginBottom: '24px' }}>
-                    <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'flex-start', flexWrap: 'wrap', gap: '12px' }}>
-                        <div>
-                            <h2 style={{ fontSize: '1.4rem', fontWeight: 700, color: 'var(--text-main)' }}>
-                                {project?.name || 'Proje Panosu'}
-                            </h2>
-                            {project?.description && (
-                                <p style={{ color: 'var(--text-muted)', marginTop: '4px', fontSize: '0.9rem' }}>
-                                    {project.description}
-                                </p>
-                            )}
-                        </div>
-
-                        <button
-                            className="btn btn-primary btn-sm"
-                            onClick={() => {
-                                setMemberError('');
-                                setShowMemberModal(true);
-                            }}
-                        >
-                            + Üye Ekle
-                        </button>
-                    </div>
-
-                    {/* Members List */}
-                    <div className="members-bar">
-                        <span style={{ fontSize: '0.85rem', fontWeight: 600, color: 'var(--text-muted)' }}>
-                            Proje Üyeleri ({members.length}):
-                        </span>
-
-                        {members.map((m) => (
-                            <div key={m.id} className="member-chip">
-                                <div className="member-avatar">
-                                    {(m.name || m.email).charAt(0).toUpperCase()}
-                                </div>
-                                <span>{m.name ? `${m.name} (${m.email})` : m.email}</span>
-                                <span className={m.role === 'OWNER' ? 'badge-owner' : 'badge-member'}>
-                                    {m.role === 'OWNER' ? 'Sahip' : 'Üye'}
-                                </span>
-                                {m.role !== 'OWNER' && (
-                                    <button
-                                        onClick={() => handleRemoveMember(m.id)}
-                                        style={{
-                                            background: 'none',
-                                            border: 'none',
-                                            color: '#ef4444',
-                                            cursor: 'pointer',
-                                            fontWeight: 'bold',
-                                            padding: '0 2px',
-                                        }}
-                                        title="Üyeyi Çıkar"
-                                    >
-                                        ×
-                                    </button>
-                                )}
-                            </div>
-                        ))}
-                    </div>
-                </div>
-
-                {/* Create Task Card */}
-                <div className="card" style={{ marginBottom: '28px' }}>
-                    <h3 style={{ fontSize: '1.05rem', fontWeight: 600, marginBottom: '14px' }}>
-                        Yeni Görev Ekle
-                    </h3>
-                    <form className="form-inline" onSubmit={handleCreateTask}>
-                        <input
-                            className="form-input"
-                            placeholder="Görev başlığı (örn: Giriş ekranı tasarımı)"
-                            value={title}
-                            onChange={(e) => setTitle(e.target.value)}
-                            required
-                        />
-                        <input
-                            className="form-input"
-                            placeholder="Açıklama (opsiyonel)"
-                            value={description}
-                            onChange={(e) => setDescription(e.target.value)}
-                        />
-                        <button type="submit" className="btn btn-primary" disabled={submittingTask}>
-                            {submittingTask ? 'Ekleniyor...' : '+ Görev Ekle'}
-                        </button>
-                    </form>
-                </div>
-
-                {/* Kanban Board */}
-                {loading ? (
-                    <div className="empty-state">Görevler yükleniyor...</div>
-                ) : (
-                    <>
-                        <p className="board-drag-hint">Görev kartını tutup başka bir sütuna sürükleyerek de taşıyabilirsiniz.</p>
-                        <div className="kanban-board">
-                        {STATUS_KEYS.map((status) => {
-                            const columnTasks = tasks.filter((t) => t.status === status);
-                            const config = STATUS_CONFIG[status];
-                            const isColumnDragOver = dragOverColumn === status;
-
-                            return (
-                                <div
-                                    key={status}
-                                    className={`kanban-col ${isColumnDragOver ? 'is-drag-over' : ''}`}
-                                    data-status={status}
-                                >
-                                    <div className={`kanban-col-header ${status}`}>
-                                        <div className="kanban-col-title">
-                                            <span>{config.title}</span>
-                                            <span className="task-count">{columnTasks.length}</span>
-                                        </div>
+                    <Link className="btn btn-secondary btn-sm" to="/projects">Projelerim</Link>
+                    <button className="btn btn-outline btn-sm" onClick={() => {
+                        localStorage.removeItem('token'); navigate('/login');
+                    }}>Çıkış yap</button>
+                </div>}
+        </header>
+        <main className="page-container board">
+            {demo && <p className="demo-note">Örnek pano · Değişiklikler yalnızca bu sekmede tutulur ve sayfa yenilenince sıfırlanır.</p>}
+            <div className="page-title-row">
+                <div><h1 className="page-title">{project.name}</h1><p className="page-subtitle">{project.description}</p></div>
+                <button className="btn btn-primary" disabled={busy} onClick={() => open('new')}>+ Görev ekle</button>
+            </div>
+            <div className="members-bar">
+                {members.map(m => <span className="member-chip" key={m.id} title={m.email}>
+                    <span className="member-avatar">{(m.name || m.email).slice(0, 1).toUpperCase()}</span>
+                    {m.name || m.email}
+                    {m.role === 'OWNER' && <span className="badge-owner">Sahip</span>}
+                    {!demo && (owner || m.currentUser) && (m.role !== 'OWNER' || members.filter(p => p.role === 'OWNER').length > 1) &&
+                        <button className="remove-member" disabled={busy} aria-label={m.currentUser ? 'Projeden ayrıl' : m.name + ' adlı üyeyi çıkar'}
+                            onClick={() => removeMember(m)}>×</button>}
+                </span>)}
+                {owner && !demo && <button className="btn btn-secondary btn-sm" disabled={busy} onClick={() => open('member')}>+ Üye ekle</button>}
+                <div className="progress">{completed} / {tasks.length} tamamlandı
+                    <progress aria-label="Tamamlanan görevler" value={completed} max={tasks.length || 1} /></div>
+            </div>
+            {!editor && notice}
+            <div className="kanban-board">
+                {columns.map((status, index) => {
+                    const cards = tasks.filter(t => t.status === status);
+                    return <section key={status} data-status={status} className={'kanban-col' + (over === status ? ' is-drag-over' : '')}>
+                        <h2 className={'kanban-col-header ' + status}>{titles[status]}<span className="task-count">{cards.length}</span></h2>
+                        <div className="task-list">
+                            {!cards.length && <p className="empty-state">Henüz görev yok</p>}
+                            {cards.map(task => {
+                                const person = members.find(m => m.id === task.assigneeId);
+                                return <article className="task-card" key={task.id} onPointerDown={start}
+                                    onPointerMove={event => {
+                                        const d = drag.current;
+                                        if (!d || d.pointer !== event.pointerId) return;
+                                        if (Math.hypot(event.clientX - d.x, event.clientY - d.y) > 7) d.moving = true;
+                                        if (d.moving) setOver(target(event));
+                                    }}
+                                    onLostPointerCapture={() => { drag.current = null; setOver(null); }}
+                                    onPointerUp={event => {
+                                        const destination = target(event);
+                                        if (drag.current?.moving && destination) move(task, destination);
+                                        drag.current = null; setOver(null);
+                                    }}>
+                                    <div className="task-card-top">
+                                        <h3 className="task-title">{task.title}</h3>
+                                        <button disabled={busy} className="edit" onClick={() => open(task)}>Düzenle</button>
                                     </div>
-
-                                    <div
-                                        className="task-list"
-                                    >
-                                        {columnTasks.length === 0 ? (
-                                            <div className="empty-state">
-                                                {isColumnDragOver ? 'Buraya bırakın' : 'Henüz görev yok'}
-                                            </div>
-                                        ) : (
-                                            columnTasks.map((task) => (
-                                                <div
-                                                    key={task.id}
-                                                    className={`task-card ${draggedTaskId === task.id ? 'is-dragging' : ''}`}
-                                                    onPointerDown={(e) => handleTaskPointerDown(e, task.id)}
-                                                    onPointerMove={handleTaskPointerMove}
-                                                    onPointerUp={(e) => finishPointerDrag(e, true)}
-                                                    onPointerCancel={(e) => finishPointerDrag(e, false)}
-                                                >
-                                                    <div className="task-card-top">
-                                                        <h4 className="task-title">{task.title}</h4>
-                                                        <span className="drag-grip" title="Sürükle">⋮⋮</span>
-                                                    </div>
-                                                    {task.description && (
-                                                        <p className="task-desc">{task.description}</p>
-                                                    )}
-
-                                                    {/* Previous / next status controls */}
-                                                    {(() => {
-                                                        const statusIndex = STATUS_KEYS.indexOf(task.status);
-                                                        const previousStatus = STATUS_KEYS[statusIndex - 1];
-                                                        const nextStatus = STATUS_KEYS[statusIndex + 1];
-
-                                                        return (
-                                                            <div className="task-status-bar">
-                                                                <span className={`status-label ${task.status}`}>
-                                                                    ● {STATUS_CONFIG[task.status].title}
-                                                                </span>
-                                                                {previousStatus && (
-                                                                    <button
-                                                                        type="button"
-                                                                        className="status-btn"
-                                                                        onClick={() => changeTaskStatus(task.id, previousStatus)}
-                                                                        title={`${STATUS_CONFIG[previousStatus].title} sütununa geri taşı`}
-                                                                    >
-                                                                        ← Geri
-                                                                    </button>
-                                                                )}
-                                                                {nextStatus && (
-                                                                    <button
-                                                                        type="button"
-                                                                        className="status-btn"
-                                                                        onClick={() => changeTaskStatus(task.id, nextStatus)}
-                                                                        title={`${STATUS_CONFIG[nextStatus].title} sütununa ileri taşı`}
-                                                                    >
-                                                                        İleri →
-                                                                    </button>
-                                                                )}
-                                                            </div>
-                                                        );
-                                                    })()}
-                                                </div>
-                                            ))
-                                        )}
+                                    {task.description && <p className="task-desc">{task.description}</p>}
+                                    <div className="task-meta">
+                                        <span>{person ? person.name || person.email : 'Atanmamış'}</span>
+                                        {task.dueDate && <time dateTime={task.dueDate} title="Son tarih">
+                                            {new Date(task.dueDate + 'T00:00:00').toLocaleDateString('tr-TR', { day: 'numeric', month: 'short', year: 'numeric' })}
+                                        </time>}
                                     </div>
-                                </div>
-                            );
-                        })}
+                                    <div className="task-status-bar">
+                                        {index > 0 && <button className="status-btn" disabled={busy} onClick={() => move(task, columns[index - 1])}>← Geri</button>}
+                                        {index < 2 && <button className="status-btn forward" disabled={busy} onClick={() => move(task, columns[index + 1])}>
+                                            {index === 0 ? 'Başla →' : 'Tamamla ✓'}</button>}
+                                    </div>
+                                </article>;
+                            })}
                         </div>
-                    </>
-                )}
-            </main>
-
-            {/* Add Member Modal */}
-            {showMemberModal && (
-                <div className="modal-overlay" onClick={() => setShowMemberModal(false)}>
-                    <div className="modal-card" onClick={(e) => e.stopPropagation()}>
-                        <h3 style={{ fontSize: '1.2rem', fontWeight: 700, marginBottom: '6px' }}>
-                            Projeye Yeni Üye Ekle
-                        </h3>
-                        <p style={{ color: 'var(--text-muted)', fontSize: '0.88rem', marginBottom: '18px' }}>
-                            Eklemek istediğiniz kullanıcının kayıtlı email adresini girin. Proje bu kullanıcının da panosunda gözükecektir.
-                        </p>
-
-                        {memberError && (
-                            <div className="auth-error" style={{ marginBottom: '16px' }}>
-                                {memberError}
-                            </div>
-                        )}
-
-                        <form onSubmit={handleAddMember} style={{ display: 'flex', flexDirection: 'column', gap: '14px' }}>
-                            <div className="auth-field">
-                                <label className="auth-label">Kullanıcı Email Adresi</label>
-                                <input
-                                    className="form-input"
-                                    type="email"
-                                    placeholder="uye@ornek.com"
-                                    value={newMemberEmail}
-                                    onChange={(e) => setNewMemberEmail(e.target.value)}
-                                    required
-                                    autoFocus
-                                />
-                            </div>
-
-                            <div className="auth-field">
-                                <label className="auth-label">Rol</label>
-                                <select
-                                    className="form-input"
-                                    value={newMemberRole}
-                                    onChange={(e) => setNewMemberRole(e.target.value as 'MEMBER' | 'OWNER')}
-                                    style={{ cursor: 'pointer' }}
-                                >
-                                    <option value="MEMBER">Üye (Görevleri görebilir, ekleyebilir ve ilerletebilir)</option>
-                                    <option value="OWNER">Yönetici / Sahip (Tam yetki)</option>
-                                </select>
-                            </div>
-
-                            <div style={{ display: 'flex', justifyContent: 'flex-end', gap: '10px', marginTop: '10px' }}>
-                                <button
-                                    type="button"
-                                    className="btn btn-secondary btn-sm"
-                                    onClick={() => setShowMemberModal(false)}
-                                >
-                                    İptal
-                                </button>
-                                <button
-                                    type="submit"
-                                    className="btn btn-primary btn-sm"
-                                    disabled={submittingMember}
-                                >
-                                    {submittingMember ? 'Ekleniyor...' : 'Üyeyi Ekle'}
-                                </button>
-                            </div>
-                        </form>
-                    </div>
+                    </section>;
+                })}
+            </div>
+        </main>
+        {editor && <BoardDialog title={editor === 'member' ? 'Üye ekle' : editing ? 'Görevi düzenle' : 'Yeni görev'}
+            close={() => { if (!busy) open(null); }}>
+            <form className="auth-form" onSubmit={submit}>
+                {notice}
+                {editor === 'member' ? <>
+                    <label>Kayıtlı e-posta adresi<input className="form-input" type="email" name="email" required /></label>
+                    <label>Rol<select className="form-input" name="role">
+                        <option value="MEMBER">Üye</option><option value="OWNER">Proje sahibi</option>
+                    </select></label>
+                </> : <>
+                    <label>Görev başlığı<input className="form-input" name="title" required maxLength={150} defaultValue={editing?.title} /></label>
+                    <label>Açıklama<textarea className="form-input" name="description" maxLength={255} rows={3} defaultValue={editing?.description ?? ''} /></label>
+                    <label>Sorumlu<select className="form-input" name="assigneeId" defaultValue={editing?.assigneeId ?? ''}>
+                        <option value="">Atanmamış</option>
+                        {members.map(m => <option key={m.id} value={m.id}>{m.name || m.email}</option>)}
+                    </select></label>
+                    <label>Son tarih<input className="form-input" type="date" name="dueDate" defaultValue={editing?.dueDate ?? ''} /></label>
+                </>}
+                <div className="dialog-actions">
+                    {editing && <button className="btn danger" type="button" disabled={busy} onClick={() => remove(editing)}>Sil</button>}
+                    <button type="button" className="btn btn-secondary" disabled={busy} onClick={() => open(null)}>İptal</button>
+                    <button className="btn btn-primary" disabled={busy}>Kaydet</button>
                 </div>
-            )}
-        </div>
-    );
+            </form>
+        </BoardDialog>}
+    </>;
 }
-
-export default ProjectBoardPage;

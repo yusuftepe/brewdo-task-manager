@@ -662,3 +662,54 @@ body {
   width: 92%;
   border: 1px solid var(--border);
 }
+
+a.btn { text-decoration: none; }
+button:disabled { cursor: wait; opacity: .65; }
+.board { overflow-wrap: anywhere; }
+.page-title-row { flex-wrap: wrap; gap: 16px; align-items: center; }
+.demo-note { font-size: .85rem; color: #4338ca; margin-bottom: 16px; }
+.members-bar { padding: 0 0 20px; border: 0; }
+.member-chip { background: white; padding: 5px 10px 5px 5px; }
+.member-avatar { flex-shrink: 0; }
+.member-chip:nth-child(2n) .member-avatar { background: #097663; }
+.member-chip:nth-child(3n) .member-avatar { background: #b45309; }
+.progress { margin-left: auto; font-size: .8rem; color: #475569; display: grid; gap: 4px; }
+.progress progress { accent-color: #4f46e5; height: 9px; }
+.kanban-board { gap: 18px; margin-top: 4px; }
+.kanban-col { background: #ecf0f7; min-height: 435px; padding: 12px; min-width: 0; }
+.kanban-col-header { font-size: .97rem; padding: 6px 4px 12px; }
+.task-count { background: white; }
+.task-card { touch-action: pan-y; gap: 10px; }
+.task-card-top { align-items: baseline; }
+.edit, .remove-member { border: 0; color: #4f46e5; background: none; font: inherit; cursor: pointer; }
+.edit { font-weight: 500; font-size: .77rem; }
+.remove-member { font-size: 1.15rem; line-height: 1; color: #64748b; }
+.task-meta { display: flex; gap: 8px; flex-wrap: wrap; justify-content: space-between; font-size: .78rem; color: #475569; }
+.task-meta span { font-weight: 600; }
+.task-meta time { font-variant-numeric: tabular-nums; }
+.task-status-bar { margin-top: 0; }
+.status-btn { padding: 5px 10px; color: #475569; font-size: .78rem; }
+.forward { margin-left: auto; color: #4338ca; background: #eef2ff; border-color: transparent; }
+.modal-card { color: var(--text-main); margin: auto; max-height: 93dvh; }
+.modal-card::backdrop { background: rgb(15 23 42 / 45%); backdrop-filter: blur(3px); }
+.modal-card h2 { font-size: 1.3rem; margin-bottom: 18px; }
+.modal-card label { font-size: .88rem; font-weight: 600; }
+.modal-card .form-input { margin-top: 5px; width: 100%; font-weight: 400; }
+.dialog-actions { display: flex; gap: 8px; justify-content: flex-end; }
+.danger { margin-right: auto; color: #b91c1c; background: #fef2f2; }
+@media (max-width: 900px) {
+  .kanban-col { min-height: 160px; }
+  .progress { margin-left: 0; }
+}
+@media (max-width: 600px) {
+  .app-header, .page-container { padding: 16px; }
+  .app-header, .header-actions { flex-wrap: wrap; gap: 8px; }
+  .brand { font-size: 1rem; }
+  .project-grid { grid-template-columns: minmax(0,1fr); }
+  .project-card { overflow-wrap: anywhere; }
+  .form-input { font-size: 1rem; min-width: 0; width: 100%; }
+  .form-inline { flex-direction: column; }
+  .modal-card { padding: 20px; }
+  .dialog-actions .btn { padding: 10px; }
+  .status-btn, .edit { min-height: 36px; }
+}

@@ -1,74 +1,105 @@
 # Task Manager
 
-A full-stack, Trello/Jira-style project and task management application, built to practice designing and implementing a secure, multi-user REST API and connecting it to a modern React frontend.
+[![Task Manager CI](https://github.com/yusuftepe/task-manager-fullstack/actions/workflows/ci.yml/badge.svg)](https://github.com/yusuftepe/task-manager-fullstack/actions/workflows/ci.yml)
 
-## Features
+A shared Kanban board built with **Java 25, Spring Boot, PostgreSQL, React and TypeScript**. Create projects, invite registered users, assign work and move tasks from To Do to Done. The interface is in Turkish.
 
-- JWT-based authentication (register/login)
-- Role-based project membership (owner/member) via a many-to-many relationship
-- Create projects, invite members, and manage tasks on a Kanban-style board
-- Drag-and-drop task status updates (To Do / In Progress / Done)
-- Authorization checks to ensure users can only access projects they belong to
-- Installable as a Progressive Web App (PWA) on desktop and mobile
+**[Try the interactive board](https://yusuftepe.github.io/task-manager-fullstack/)** · [Run the full stack](#run-the-full-stack) · [API](#api) · [Tests](#tests)
 
-## Tech Stack
+The demo opens with six sample tasks. Drag a card, select **Düzenle** to edit it or use **Görev ekle** to add one. Changes stay in memory until you refresh. Sign-in, membership management and persistence are available in the full application.
 
-**Backend**
-- Java 25, Spring Boot (Web, Security, Data JPA)
-- PostgreSQL
-- JWT (jjwt)
-- Maven
-- Docker (for local PostgreSQL)
+[![Sample board showing six tasks, three team members and completion progress](docs/images/board.png)](https://yusuftepe.github.io/task-manager-fullstack/)
 
-**Frontend**
-- React + TypeScript
-- Vite
-- React Router
-- Axios
+<details>
+<summary>Mobile task editor</summary>
 
-## Architecture
+<img src="docs/images/edit.png" alt="Edit a title, description, assignee and due date on a phone" width="300">
 
-The backend follows a layered architecture (Controller → Service → Repository) with stateless JWT authentication via a custom security filter. Project membership is modeled as its own entity (`ProjectMember`) linking users to projects with a role, enabling many-to-many membership with per-project permissions.
+</details>
 
-## Getting Started
+## How it works
 
-### Backend
+- The API authenticates requests with a signed JWT. Registration returns an ID, email and name. Passwords are stored as BCrypt hashes.
+- A project membership connects a user to a project and holds the role. Creating a project also creates its owner in the same transaction.
+- Owners can add existing accounts by email and manage membership. A member can leave. The last owner must add another owner before leaving.
+- Both roles can create, edit, move and delete tasks. An assignment refers to a membership in that project. Removing a member clears their assignments and preserves the tasks.
+- The board supports drag and drop and button controls. Install the full app as a PWA on localhost or HTTPS. Task operations require the API.
 
-1. Start PostgreSQL locally with Docker:
-```bash
-   docker run --name taskmanager-db -e POSTGRES_PASSWORD=yourpassword -e POSTGRES_DB=taskmanager -p 5432:5432 -d postgres
+## Run the full stack
+
+Install Docker with Compose v2 or newer. From a fresh checkout, generate local credentials using a POSIX shell and OpenSSL.
+
+```sh
+git clone https://github.com/yusuftepe/task-manager-fullstack.git
+cd task-manager-fullstack
+(umask 077; test -e .env || printf 'DB_PASSWORD=%s\nJWT_SECRET=%s\n' "$(openssl rand -hex 24)" "$(openssl rand -hex 48)" > .env)
+docker compose up --build --wait
 ```
-2. Set the following environment variables in your run configuration:
-   DB_PASSWORD=yourpassword
-   JWT_SECRET=your-secret-key-at-least-32-characters
-3. Run the Spring Boot application from `task-manager/`.
 
-### Frontend
+Open [localhost:8088](http://localhost:8088) and choose **Kayıt Ol** to register. To try collaboration, register another account in a private window and add its email via **Üye ekle**. No email is sent.
 
-```bash
+Nginx serves React and proxies `/api` to Spring Boot. Only the web port is published to the host, on loopback. The database uses a named volume. Run `docker compose down` to stop the stack and keep your data. Keep the same database password when restarting with an existing volume.
+
+### Local development
+
+For separate processes, run PostgreSQL with an empty `taskmanager` database. Install JDK 25 and Node.js 24. Set the environment variables in your terminal or IDE before starting the API. Compose reads the root `.env` automatically, standalone Java does not.
+
+| Variable | Purpose | Default for separate processes |
+| --- | --- | --- |
+| `DB_URL` | JDBC connection | `jdbc:postgresql://localhost:5432/taskmanager` |
+| `DB_USER` | PostgreSQL user | `postgres` |
+| `DB_PASSWORD` | Database password | Required |
+| `JWT_SECRET` | Signing secret, at least 32 random bytes | Required |
+| `CORS_ORIGINS` | Comma-separated allowed browser origins | `http://localhost:5173` |
+| `VITE_API_URL` | Frontend API base, including `/api` | `/api` via Vite proxy |
+| `APP_PORT` | Compose web port | `8088` |
+
+```sh
+# Terminal 1, from the repository root
+cd task-manager
+./mvnw spring-boot:run
+
+# Terminal 2, from the repository root
 cd task-manager-frontend
-npm install
+npm ci
 npm run dev
 ```
 
-The app will be available at `http://localhost:5173`.
+Open [localhost:5173](http://localhost:5173). The development proxy forwards API calls to port 8080. See the [frontend guide](task-manager-frontend/README.md) for the stand-alone demo.
 
-## API Overview
+## API
 
-| Method | Endpoint | Description |
-|--------|----------|--------------|
-| POST | `/api/users/register` | Register a new user |
-| POST | `/api/users/login` | Log in and receive a JWT |
-| GET | `/api/projects` | List projects the user belongs to |
-| POST | `/api/projects` | Create a new project (creator becomes OWNER) |
-| GET | `/api/projects/{id}` | Get a single project's details |
-| GET | `/api/projects/{id}/members` | List a project's members and roles |
-| POST | `/api/projects/{id}/members` | Add a member to a project by email |
-| DELETE | `/api/projects/{id}/members/{memberId}` | Remove a member from a project |
-| GET | `/api/projects/{id}/tasks` | List tasks in a project |
-| POST | `/api/projects/{id}/tasks` | Create a task in a project |
-| PATCH | `/api/projects/{id}/tasks/{taskId}/status` | Update a task's status |
+Use JSON bodies. After login, send the returned token in the `Authorization: Bearer <token>` header. Tokens expire after 24 hours.
 
-## What I Learned
+| Method | Path | Action |
+| --- | --- | --- |
+| POST | `/api/users/register` | Create an account with name, email and password |
+| POST | `/api/users/login` | Exchange email and password for a JWT |
+| GET, POST | `/api/projects` | List your projects or create one |
+| GET | `/api/projects/{id}` | Read a project |
+| GET, POST | `/api/projects/{id}/members` | List members or add a registered user with a role |
+| DELETE | `/api/projects/{id}/members/{memberId}` | Remove a member or leave |
+| GET, POST | `/api/projects/{id}/tasks` | List tasks or create a task |
+| PUT | `/api/projects/{id}/tasks/{taskId}` | Replace editable fields, preserving status |
+| PATCH | `/api/projects/{id}/tasks/{taskId}/status` | Set `TODO`, `IN_PROGRESS` or `DONE` |
+| DELETE | `/api/projects/{id}/tasks/{taskId}` | Delete a task |
 
-This project was built to practice full-stack development end-to-end: designing a relational data model with many-to-many relationships, implementing JWT authentication and authorization from scratch, handling CORS and security configuration, and connecting a React frontend to a REST API with protected routes.
+Example task body for POST or PUT. Use the membership `id` returned by the members endpoint as `assigneeId`. Set it to `null` to unassign. Dates use ISO calendar dates without a time zone.
+
+```json
+{
+  "title": "Review the mobile layout",
+  "description": "Check the task editor at 375px",
+  "assigneeId": 7,
+  "dueDate": "2030-04-15"
+}
+```
+
+## Tests
+
+```sh
+(cd task-manager && ./mvnw test)
+(cd task-manager-frontend && npm ci && npm run lint && npm run build && npm test)
+```
+
+Local API tests use an isolated in-memory H2 database. The tests recreate their schema. Only point `BOARD_TEST_URL` at a disposable test database. Browser tests use Playwright with Google Chrome and start a temporary demo server. GitHub Actions runs the API suite with a disposable PostgreSQL service and checks the web build and browser flows. Successful runs on main publish the sample board to GitHub Pages.

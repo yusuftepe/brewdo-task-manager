@@ -9,6 +9,8 @@ import java.util.List;
 import java.util.Optional;
 
 public interface ProjectMemberRepository extends JpaRepository<ProjectMember, Long> {
+    long countByProjectAndRole(Project project, ProjectMember.Role role);
+    Optional<ProjectMember> findByIdAndProject(Long id, Project project);
     List<ProjectMember> findByUser(User user);
     List<ProjectMember> findByProject(Project project);
     Optional<ProjectMember> findByUserAndProject(User user, Project project);

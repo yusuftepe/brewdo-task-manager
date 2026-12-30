@@ -2,156 +2,110 @@ package com.yusuf.taskmanager.service;
 
 import com.yusuf.taskmanager.entity.Project;
 import com.yusuf.taskmanager.entity.ProjectMember;
+import com.yusuf.taskmanager.entity.ProjectMember.Role;
 import com.yusuf.taskmanager.entity.User;
-import com.yusuf.taskmanager.repository.ProjectMemberRepository;
-import com.yusuf.taskmanager.repository.ProjectRepository;
-import com.yusuf.taskmanager.repository.UserRepository;
+import com.yusuf.taskmanager.repository.*;
+import lombok.RequiredArgsConstructor;
 import org.springframework.stereotype.Service;
+import org.springframework.transaction.annotation.Transactional;
+import org.springframework.web.server.ResponseStatusException;
 
 import java.util.List;
 
+import static org.springframework.http.HttpStatus.*;
+
 @Service
+@RequiredArgsConstructor
+@Transactional(readOnly = true)
 public class ProjectService {
+    private final ProjectRepository projects;
+    private final ProjectMemberRepository members;
+    private final UserRepository users;
+    private final TaskRepository tasks;
 
-    private final ProjectRepository projectRepository;
-    private final ProjectMemberRepository projectMemberRepository;
-    private final UserRepository userRepository;
-
-    public ProjectService(ProjectRepository projectRepository,
-                          ProjectMemberRepository projectMemberRepository,
-                          UserRepository userRepository) {
-        this.projectRepository = projectRepository;
-        this.projectMemberRepository = projectMemberRepository;
-        this.userRepository = userRepository;
+    public record ProjectMemberResponse(Long id, Long userId, String email, String name, Role role, boolean currentUser) {
+        static ProjectMemberResponse from(ProjectMember member, User viewer) {
+            User user = member.getUser();
+            return new ProjectMemberResponse(member.getId(), user.getId(), user.getEmail(),
+                    user.getName(), member.getRole(), user.getId().equals(viewer.getId()));
+        }
     }
 
-    public Project createProject(String name, String description, String creatorEmail) {
-        User creator = userRepository.findByEmail(creatorEmail)
-                .orElseThrow(() -> new RuntimeException("Kullanıcı bulunamadı"));
+    private User user(String email) {
+        return users.findByEmail(email)
+                .orElseThrow(() -> new ResponseStatusException(UNAUTHORIZED, "Oturum geçersiz."));
+    }
 
-        Project project = new Project();
-        project.setName(name);
-        project.setDescription(description);
-        projectRepository.save(project);
+    private ProjectMember membership(Long projectId, String email) {
+        Project project = projects.findById(projectId)
+                .orElseThrow(() -> new ResponseStatusException(NOT_FOUND, "Proje bulunamadı."));
+        return members.findByUserAndProject(user(email), project)
+                .orElseThrow(() -> new ResponseStatusException(FORBIDDEN, "Bu projenin üyesi değilsiniz."));
+    }
 
+    private ProjectMember join(Project project, User user, Role role) {
         ProjectMember member = new ProjectMember();
-        member.setUser(creator);
         member.setProject(project);
-        member.setRole(ProjectMember.Role.OWNER);
-        projectMemberRepository.save(member);
+        member.setUser(user);
+        member.setRole(role);
+        return members.save(member);
+    }
 
+    @Transactional
+    public Project createProject(String name, String description, String creatorEmail) {
+        User creator = user(creatorEmail);
+        Project project = new Project();
+        project.setName(name.strip());
+        project.setDescription(description);
+        projects.save(project);
+        join(project, creator, Role.OWNER);
         return project;
     }
 
     public List<Project> getMyProjects(String email) {
-        User user = userRepository.findByEmail(email)
-                .orElseThrow(() -> new RuntimeException("Kullanıcı bulunamadı"));
-
-        return projectMemberRepository.findByUser(user)
-                .stream()
-                .map(ProjectMember::getProject)
-                .toList();
+        return members.findByUser(user(email)).stream().map(ProjectMember::getProject).toList();
     }
 
     public Project getProjectById(Long projectId, String email) {
-        User user = userRepository.findByEmail(email)
-                .orElseThrow(() -> new RuntimeException("Kullanıcı bulunamadı"));
-
-        Project project = projectRepository.findById(projectId)
-                .orElseThrow(() -> new RuntimeException("Proje bulunamadı"));
-
-        projectMemberRepository.findByUserAndProject(user, project)
-                .orElseThrow(() -> new RuntimeException("Bu projenin üyesi değilsiniz"));
-
-        return project;
+        return membership(projectId, email).getProject();
     }
 
     public List<ProjectMemberResponse> getProjectMembers(Long projectId, String email) {
-        User user = userRepository.findByEmail(email)
-                .orElseThrow(() -> new RuntimeException("Kullanıcı bulunamadı"));
-
-        Project project = projectRepository.findById(projectId)
-                .orElseThrow(() -> new RuntimeException("Proje bulunamadı"));
-
-        projectMemberRepository.findByUserAndProject(user, project)
-                .orElseThrow(() -> new RuntimeException("Bu projenin üyesi değilsiniz"));
-
-        return projectMemberRepository.findByProject(project)
-                .stream()
-                .map(m -> new ProjectMemberResponse(
-                        m.getId(),
-                        m.getUser().getId(),
-                        m.getUser().getEmail(),
-                        m.getUser().getName(),
-                        m.getRole()
-                ))
-                .toList();
+        ProjectMember viewer = membership(projectId, email);
+        return members.findByProject(viewer.getProject()).stream()
+                .map(member -> ProjectMemberResponse.from(member, viewer.getUser())).toList();
     }
 
-    public ProjectMemberResponse addMember(Long projectId, String newMemberEmail, ProjectMember.Role role, String requesterEmail) {
-        User requester = userRepository.findByEmail(requesterEmail)
-                .orElseThrow(() -> new RuntimeException("Kullanıcı bulunamadı"));
-
-        Project project = projectRepository.findById(projectId)
-                .orElseThrow(() -> new RuntimeException("Proje bulunamadı"));
-
-        projectMemberRepository.findByUserAndProject(requester, project)
-                .orElseThrow(() -> new RuntimeException("Bu projenin üyesi değilsiniz"));
-
-        User newMemberUser = userRepository.findByEmail(newMemberEmail)
-                .orElseThrow(() -> new RuntimeException("Eklenmek istenen email ile kayıtlı kullanıcı bulunamadı"));
-
-        if (projectMemberRepository.findByUserAndProject(newMemberUser, project).isPresent()) {
-            throw new RuntimeException("Bu kullanıcı zaten bu projenin üyesi");
+    @Transactional
+    public ProjectMemberResponse addMember(Long projectId, String newEmail, Role role, String requesterEmail) {
+        ProjectMember owner = membership(projectId, requesterEmail);
+        if (owner.getRole() != Role.OWNER) {
+            throw new ResponseStatusException(FORBIDDEN, "Yalnızca proje sahipleri üye ekleyebilir.");
         }
-
-        ProjectMember newMember = new ProjectMember();
-        newMember.setUser(newMemberUser);
-        newMember.setProject(project);
-        newMember.setRole(role != null ? role : ProjectMember.Role.MEMBER);
-        ProjectMember saved = projectMemberRepository.save(newMember);
-
-        return new ProjectMemberResponse(
-                saved.getId(),
-                newMemberUser.getId(),
-                newMemberUser.getEmail(),
-                newMemberUser.getName(),
-                saved.getRole()
-        );
+        User candidate = users.findByEmail(newEmail)
+                .orElseThrow(() -> new ResponseStatusException(NOT_FOUND, "Bu e-posta ile kayıtlı bir kullanıcı yok."));
+        if (members.findByUserAndProject(candidate, owner.getProject()).isPresent()) {
+            throw new ResponseStatusException(CONFLICT, "Bu kullanıcı zaten projenin üyesi.");
+        }
+        return ProjectMemberResponse.from(join(owner.getProject(), candidate, role == null ? Role.MEMBER : role),
+                owner.getUser());
     }
 
+    @Transactional
     public void removeMember(Long projectId, Long memberId, String requesterEmail) {
-        User requester = userRepository.findByEmail(requesterEmail)
-                .orElseThrow(() -> new RuntimeException("Kullanıcı bulunamadı"));
-
-        Project project = projectRepository.findById(projectId)
-                .orElseThrow(() -> new RuntimeException("Proje bulunamadı"));
-
-        ProjectMember requesterMember = projectMemberRepository.findByUserAndProject(requester, project)
-                .orElseThrow(() -> new RuntimeException("Bu projenin üyesi değilsiniz"));
-
-        ProjectMember targetMember = projectMemberRepository.findById(memberId)
-                .orElseThrow(() -> new RuntimeException("Üye bulunamadı"));
-
-        if (!targetMember.getProject().getId().equals(projectId)) {
-            throw new RuntimeException("Bu üye bu projeye ait değil");
+        // Serialize owner-count checks so two owners cannot both leave the project empty.
+        Project project = projects.lockById(projectId)
+                .orElseThrow(() -> new ResponseStatusException(NOT_FOUND, "Proje bulunamadı."));
+        ProjectMember requester = membership(projectId, requesterEmail);
+        ProjectMember target = members.findByIdAndProject(memberId, project)
+                .orElseThrow(() -> new ResponseStatusException(NOT_FOUND, "Üye bulunamadı."));
+        if (requester.getRole() != Role.OWNER && !requester.getId().equals(memberId)) {
+            throw new ResponseStatusException(FORBIDDEN, "Üyeyi çıkarma yetkiniz yok.");
         }
-
-        if (!requesterMember.getRole().equals(ProjectMember.Role.OWNER) && !targetMember.getUser().getId().equals(requester.getId())) {
-            throw new RuntimeException("Üyeyi çıkarma yetkiniz yok");
+        if (target.getRole() == Role.OWNER && members.countByProjectAndRole(project, Role.OWNER) <= 1) {
+            throw new ResponseStatusException(CONFLICT, "Projede en az bir sahip kalmalıdır.");
         }
-
-        if (targetMember.getRole().equals(ProjectMember.Role.OWNER)) {
-            long ownerCount = projectMemberRepository.findByProject(project).stream()
-                    .filter(m -> m.getRole().equals(ProjectMember.Role.OWNER))
-                    .count();
-            if (ownerCount <= 1) {
-                throw new RuntimeException("Projede en az bir sahip (OWNER) kalmalıdır");
-            }
-        }
-
-        projectMemberRepository.delete(targetMember);
+        tasks.unassign(target);
+        members.delete(target);
     }
-
-    public record ProjectMemberResponse(Long id, Long userId, String email, String name, ProjectMember.Role role) {}
 }

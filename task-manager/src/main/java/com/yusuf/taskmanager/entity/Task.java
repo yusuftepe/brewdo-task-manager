@@ -20,11 +20,18 @@ public class Task {
     private String description;
 
     @Enumerated(EnumType.STRING)
+    @Column(nullable = false)
     private Status status = Status.TODO;
 
     @ManyToOne
     @JoinColumn(name = "project_id")
     private Project project;
+
+    @ManyToOne(fetch = FetchType.LAZY)
+    @JoinColumn(name = "assignee_id")
+    private ProjectMember assignee;
+
+    private java.time.LocalDate dueDate;
 
     public enum Status {
         TODO, IN_PROGRESS, DONE
