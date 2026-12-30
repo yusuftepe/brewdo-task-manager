@@ -83,8 +83,26 @@ test('coffee illustrations follow a task forward and back with motion reduced', 
     await expect(task.getByRole('button', { name: 'Tamamla' }).locator('.coffee-drop')).toBeVisible();
     await task.getByRole('button', { name: 'Tamamla' }).click();
     await expect(task.locator('.coffee-steam')).toBeVisible();
+    expect(await page.locator('.coffee-flight').evaluate(el => el.getAnimations({ subtree: true }).length)).toBe(0);
     await expect(task.locator('.coffee-steam')).toHaveCSS('animation-name', 'none');
     await task.getByRole('button', { name: /Geri/ }).click();
     await expect(task.locator('.coffee-drop')).toBeVisible();
     await expect(task.locator('.coffee-steam')).toHaveCount(0);
+});
+
+test('moving forward pours beans on click and drop, going back clears the effect', async ({ page }) => {
+    await page.emulateMedia({ reducedMotion: 'no-preference' });
+    await page.goto('/');
+    const flight = page.locator('.coffee-flight');
+    const task = page.getByRole('article').filter({ hasText: 'Bildirim tercihleri' });
+    const flying = () => flight.evaluate(el =>
+        Array.from(el.querySelectorAll('.flight-bean')).filter(bean => bean.getAnimations().length).length);
+    await task.getByRole('button', { name: 'Başla' }).click();
+    expect(await flying()).toBe(5);
+    await task.getByRole('button', { name: /Geri/ }).click();
+    expect(await flying()).toBe(0);
+    await task.dragTo(page.locator('[data-status=DONE]'));
+    expect(await flying()).toBe(5);
+    await expect(flight).toHaveCSS('opacity', '0');
+    await expect(task.locator('.coffee')).toHaveCSS('opacity', '1');
 });

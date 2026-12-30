@@ -12,7 +12,7 @@ The demo keeps changes in memory until you refresh. You can also [run it locally
 
 [![Sample board showing six tasks, three team members and completion progress](docs/images/board.png)](https://yusuftepe.github.io/task-manager-fullstack/)
 
-Coffee beans mark work waiting to start. A brewer marks work in progress, and a steaming cup marks completed tasks. The board keeps the Turkish status labels visible and respects reduced motion preferences.
+Coffee beans mark work waiting to start. A brewer marks work in progress, and a steaming cup marks completed tasks. When you move a card forward with a button or by dragging it, coffee beans arc into a cup as the card slides into place. The board skips the animation if your device requests reduced motion.
 
 <details>
 <summary>Projects after sign-in</summary>

@@ -4,6 +4,7 @@ import api, { errorMessage } from '../api/axios';
 import BoardDialog from '../components/BoardDialog';
 import { columns, titles, type Board, type Member, type Status, type Task } from './board';
 import { sampleBoard } from './demo';
+import CoffeeMotion from '../components/CoffeeMotion';
 import CoffeeStage from '../components/CoffeeStage';
 import desk from '../assets/mola-awake.webp';
 
@@ -193,7 +194,7 @@ function ProjectBoard({ url, demo }: { url: string; demo: boolean }) {
                 </div>
             </div>
             {!editor && notice}
-            <div className="kanban-board">
+            <CoffeeMotion tasks={tasks}>
                 {columns.map((status, index) => {
                     const cards = tasks.filter(t => t.status === status);
                     const mine = personal.filter(task => task.status === status).length;
@@ -256,7 +257,7 @@ function ProjectBoard({ url, demo }: { url: string; demo: boolean }) {
                         </div>
                     </section>;
                 })}
-            </div>
+            </CoffeeMotion>
         </main>
         {editor && <BoardDialog title={editor === 'member' ? 'Üye ekle' : editing ? 'Görevi düzenle' : 'Yeni görev'}
             close={() => { if (!busy) open(null); }}>
