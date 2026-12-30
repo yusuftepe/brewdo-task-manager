@@ -73,3 +73,18 @@ test('the greeting follows the next assigned task on a narrow screen', async ({ 
     await expect(page.locator('.welcome')).toContainText('Kaldığın yerden devam et');
     expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(320);
 });
+
+test('coffee illustrations follow a task forward and back with motion reduced', async ({ page }) => {
+    await page.emulateMedia({ reducedMotion: 'reduce' });
+    await page.goto('/');
+    const task = page.getByRole('article').filter({ hasText: 'Bildirim tercihleri' });
+    await expect(task.getByRole('button', { name: 'Başla' }).locator('.coffee')).toBeVisible();
+    await task.getByRole('button', { name: 'Başla' }).click();
+    await expect(task.getByRole('button', { name: 'Tamamla' }).locator('.coffee-drop')).toBeVisible();
+    await task.getByRole('button', { name: 'Tamamla' }).click();
+    await expect(task.locator('.coffee-steam')).toBeVisible();
+    await expect(task.locator('.coffee-steam')).toHaveCSS('animation-name', 'none');
+    await task.getByRole('button', { name: /Geri/ }).click();
+    await expect(task.locator('.coffee-drop')).toBeVisible();
+    await expect(task.locator('.coffee-steam')).toHaveCount(0);
+});

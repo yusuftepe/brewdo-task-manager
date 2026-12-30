@@ -12,6 +12,15 @@ The demo keeps changes in memory until you refresh. You can also [run it locally
 
 [![Sample board showing six tasks, three team members and completion progress](docs/images/board.png)](https://yusuftepe.github.io/task-manager-fullstack/)
 
+Coffee beans mark work waiting to start. A brewer marks work in progress, and a steaming cup marks completed tasks. The board keeps the Turkish status labels visible and respects reduced motion preferences.
+
+<details>
+<summary>Projects after sign-in</summary>
+
+![The cat naps next to the project list before waking up on the board](docs/images/projects.png)
+
+</details>
+
 <details>
 <summary>Mobile task editor</summary>
 

@@ -1,5 +1,6 @@
 import { useEffect, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
+import desk from '../assets/mola.webp';
 import api, { errorMessage } from '../api/axios';
 
 interface Project {
@@ -67,13 +68,14 @@ function ProjectsPage() {
             </header>
 
             {/* Main Content */}
-            <main className="page-container">
-                <div className="page-title-row">
-                    <div>
-                        <h1 className="page-title">Projelerim</h1>
-                        <p className="page-subtitle">Tüm projelerinizi görüntüleyin ve yeni bir çalışma alanı başlatın</p>
+            <main className="page-container projects">
+                <section className="welcome">
+                    <div className="welcome-copy">
+                        <h1>Projelerim</h1>
+                        <p>Hoş geldin. Bugün nereden başlayalım?</p>
                     </div>
-                </div>
+                    <img src={desk} alt="" width="1080" height="360" draggable="false" />
+                </section>
 
                 {/* Create Project Form */}
                 <div className="card" style={{ marginBottom: '32px' }}>
@@ -106,10 +108,10 @@ function ProjectsPage() {
                 ) : projects.length === 0 && !error ? (
                     <div className="card empty-state">
                         <p style={{ fontSize: '1.1rem', fontWeight: 600, marginBottom: '6px' }}>
-                            Henüz bir projeniz yok
+                            İlk projen için yer hazır
                         </p>
                         <p style={{ color: 'var(--text-muted)' }}>
-                            Yukarıdaki form üzerinden ilk projenizi oluşturarak başlayabilirsiniz.
+                            Başlamak için projene bir isim vermen yeterli.
                         </p>
                     </div>
                 ) : (

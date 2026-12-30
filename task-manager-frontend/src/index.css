@@ -145,7 +145,8 @@ button:disabled { opacity: .5; cursor: wait; }
 .page-subtitle:empty { display: none; }
 
 /* Project members and completion */
-.board { display: flex; flex-direction: column; padding-top: 22px; }
+.board { display: flex; flex-direction: column; }
+.board, .projects { padding-top: 22px; }
 .demo-note {
   order: 1;
   margin-top: 28px;
@@ -219,25 +220,9 @@ progress::-moz-progress-bar { background: var(--green); border-radius: 4px; }
   letter-spacing: -.2px;
   gap: 9px;
 }
-.kanban-col-header::before {
-  content: "";
-  width: 15px;
-  height: 15px;
-  flex: none;
-  border-radius: 50%;
-  border: 2px solid var(--tone);
-}
-.kanban-col-header.IN_PROGRESS::before {
-  border-color: var(--amber);
-  background: linear-gradient(90deg, var(--amber) 50%, transparent 50%);
-  box-shadow: inset 0 0 0 1.5px var(--bg-main);
-}
-.kanban-col-header.DONE::before {
-  border: 0;
-  background: var(--green);
-  mask: linear-gradient(black,black), var(--tick) center / 94% no-repeat;
-  mask-composite: exclude;
-}
+.coffee { width: 36px; height: 36px; flex: none; pointer-events: none; }
+.forward .coffee { width: 22px; height: 22px; }
+.task-status-bar > .coffee { width: 30px; height: 30px; margin-left: auto; margin-right: 6px; }
 .task-count {
   min-width: 21px;
   text-align: center;
@@ -461,7 +446,7 @@ input[type="checkbox"]:checked::after { content: ""; width: 14px; height: 14px; 
 }
 .welcome-copy { min-width: 0; padding-block: 16px; }
 .welcome img { width: min(39%, 420px); height: auto; object-fit: contain; flex: none; }
-.welcome h2 {
+.welcome :is(h1, h2) {
   margin: 0;
   font: 500 clamp(34px, 3.6vw, 52px)/1.07 Georgia, "Times New Roman", serif;
   letter-spacing: -.047em;
@@ -496,8 +481,8 @@ input[type="checkbox"]:checked::after { content: ""; width: 14px; height: 14px; 
 .task-meta .member-avatar { height: 21px; width: 21px; font-size: 10px; }
 .forward { color: var(--accent); margin-inline: auto 0; padding-inline: 12px; background: #fbefe8; font-weight: 600; border-radius: 8px; }
 [data-status="IN_PROGRESS"] .forward { color: var(--green); background: #e5f3eb; }
-.forward:not(:disabled):hover { background: var(--accent); color: white; border-color: transparent; }
-[data-status="IN_PROGRESS"] .forward:not(:disabled):hover { background: var(--green); color: white; }
+.forward:not(:disabled):hover { background: #f9dfca; color: var(--accent); border-color: #eac6ae; }
+[data-status="IN_PROGRESS"] .forward:not(:disabled):hover { background: #d5ecde; color: var(--green); border-color: #bbdbc8; }
 [data-status="DONE"] .task-card { background: var(--done-bg); border-color: #dce5d7; }
 [data-status="DONE"] .task-title { display: flex; align-items: baseline; gap: 8px; color: var(--done-ink); }
 .done-mark {
@@ -524,6 +509,21 @@ input[type="checkbox"]:checked::after { content: ""; width: 14px; height: 14px; 
 
 @media (prefers-reduced-motion: no-preference) {
   html { scroll-behavior: smooth; }
+  .forward .coffee { transition: transform var(--speed); }
+  .forward:not(:disabled):is(:hover, :focus-visible) .coffee { transform: rotate(-9deg) scale(1.1); }
+  .task-card .coffee-drop { animation: drip 1.4s ease-in 2; }
+  .task-card .coffee-steam { animation: steam 1.8s ease-out 2; }
+  .task-card:is(:hover, :focus-within) :is(.coffee-drop, .coffee-steam) { animation-iteration-count: infinite; }
+  @keyframes drip {
+    0% { transform: translateY(-2px); opacity: 0; }
+    35% { opacity: 1; }
+    90%, 100% { transform: translateY(5px); opacity: 0; }
+  }
+  @keyframes steam {
+    0% { transform: translateY(2px); opacity: .3; }
+    40% { opacity: 1; }
+    100% { transform: translateY(-2px); opacity: .2; }
+  }
   .done-mark { animation: check-in .5s ease-out; }
   .done-mark::after {
     content: "";
@@ -552,10 +552,10 @@ input[type="checkbox"]:checked::after { content: ""; width: 14px; height: 14px; 
   .kanban-board { gap: 24px; }
 }
 @media (max-width: 640px) {
-  .board { padding-top: 14px; }
+  .board, .projects { padding-top: 14px; }
   .welcome { padding: 15px 17px 10px; margin-bottom: 20px; display: grid; grid-template-columns: minmax(0, 1fr); gap: 4px; }
   .welcome-copy { padding: 0; }
-  .welcome h2 { font-size: 33px; }
+  .welcome :is(h1, h2) { font-size: 33px; }
   .welcome img { width: min(72%, 240px); justify-self: end; }
   .board .page-title { font-size: 23px; }
   .board .page-title-row { gap: 10px; }

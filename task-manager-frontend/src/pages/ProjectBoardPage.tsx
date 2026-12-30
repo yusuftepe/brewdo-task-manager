@@ -4,7 +4,8 @@ import api, { errorMessage } from '../api/axios';
 import BoardDialog from '../components/BoardDialog';
 import { columns, titles, type Board, type Member, type Status, type Task } from './board';
 import { sampleBoard } from './demo';
-import desk from '../assets/mola.webp';
+import CoffeeStage from '../components/CoffeeStage';
+import desk from '../assets/mola-awake.webp';
 
 type Editor = 'new' | 'member' | Task | null;
 
@@ -197,7 +198,9 @@ function ProjectBoard({ url, demo }: { url: string; demo: boolean }) {
                     const cards = tasks.filter(t => t.status === status);
                     const mine = personal.filter(task => task.status === status).length;
                     return <section key={status} data-status={status} className={'kanban-col' + (over === status ? ' is-drag-over' : '')}>
-                        <h2 className={'kanban-col-header ' + status}>{titles[status]}
+                        <h2 className="kanban-col-header">
+                            <CoffeeStage status={status} />
+                            {titles[status]}
                             <span className="task-count team-count">{cards.length}</span>
                             <span className="task-count mine-count">{mine}</span></h2>
                         <div className="task-list">
@@ -243,7 +246,10 @@ function ProjectBoard({ url, demo }: { url: string; demo: boolean }) {
                                     <div className="task-status-bar">
                                         {index > 0 && <button className="status-btn" disabled={busy} onClick={() => move(task, columns[index - 1])}>← Geri</button>}
                                         {index < 2 && <button className="status-btn forward" disabled={busy} onClick={() => move(task, columns[index + 1])}>
-                                            {index === 0 ? 'Başla →' : 'Tamamla ✓'}</button>}
+                                            <CoffeeStage status={status} />
+                                            {index === 0 ? 'Başla' : 'Tamamla'}
+                                        </button>}
+                                        {status === 'DONE' && <CoffeeStage status={status} />}
                                     </div>
                                 </article>;
                             })}
