@@ -1,6 +1,6 @@
 # Brewdo web client
 
-React, TypeScript and Vite power a Turkish-language Kanban board. [Open the demo](https://yusuftepe.github.io/task-manager-fullstack/) or follow the [full-stack setup](../README.md#run-the-full-stack) for accounts and persistence.
+React, TypeScript and Vite power a Turkish-language Kanban board. [Open the demo](https://yusuftepe.github.io/brewdo-task-manager/) or follow the [full-stack setup](../README.md#run-the-full-stack) for accounts and persistence.
 
 Use Node.js 24 and run `npm ci` in this directory.
 

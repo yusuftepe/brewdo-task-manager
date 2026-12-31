@@ -1,16 +1,16 @@
 # <img src="task-manager-frontend/public/icon-192.png" width="48" alt="" align="center"> Brewdo
 
-[![Task Manager CI](https://github.com/yusuftepe/task-manager-fullstack/actions/workflows/ci.yml/badge.svg)](https://github.com/yusuftepe/task-manager-fullstack/actions/workflows/ci.yml)
+[![Brewdo CI](https://github.com/yusuftepe/brewdo-task-manager/actions/workflows/ci.yml/badge.svg?branch=main)](https://github.com/yusuftepe/brewdo-task-manager/actions/workflows/ci.yml)
 
 Brewdo is a shared Kanban board built with **Java 25, Spring Boot, PostgreSQL, React and TypeScript**. Create projects, invite registered users, assign work and move tasks from To Do to Done. The interface is in Turkish.
 
-**[Try the interactive board](https://yusuftepe.github.io/task-manager-fullstack/)** · [Run the full stack](#run-the-full-stack) · [API](#api) · [Tests](#tests)
+**[Try the interactive board](https://yusuftepe.github.io/brewdo-task-manager/)** · [Run the full stack](#run-the-full-stack) · [API](#api) · [Tests](#tests)
 
 The sample board opens as Selin. Select **Sadece benimkiler** to see her assignments, then follow **Kayıt akışı** and click **Tamamla**. The greeting changes when Selin finishes her work, even if the team still has tasks left. Turn off the filter to see everyone’s work again.
 
 The demo keeps changes in memory until you refresh. You can also [run it locally](task-manager-frontend/README.md) without a backend. The full app adds sign-in, membership management and persistent storage.
 
-[![Sample board showing six tasks, three team members and completion progress](docs/images/board.png)](https://yusuftepe.github.io/task-manager-fullstack/)
+[![Sample board showing six tasks, three team members and completion progress](docs/images/board.png)](https://yusuftepe.github.io/brewdo-task-manager/)
 
 Coffee beans mark work waiting to start. A brewer marks work in progress, and a steaming cup marks completed tasks. Starting a task sends beans into the filter and brews coffee in the carafe. Completing it tips the carafe into a cup, then steam rises. Both transitions work with buttons and drag-and-drop. The board skips the animation if your device requests reduced motion.
 
@@ -39,18 +39,44 @@ Coffee beans mark work waiting to start. A brewer marks work in progress, and a 
 
 ## Run the full stack
 
-Install Docker with Compose v2 or newer. From a fresh checkout, generate local credentials using a POSIX shell and OpenSSL.
+Install Docker with Compose v2 or newer. The commands below use a POSIX shell and OpenSSL.
+
+### Get the code once
+
+**Already cloned the repo or opened it in an IDE?** Skip the clone commands. Open a terminal in the folder containing `compose.yaml`, `task-manager/` (API) and `task-manager-frontend/` (web).
+
+For a fresh checkout, run these commands from the parent directory where you keep your projects.
 
 ```sh
-git clone https://github.com/yusuftepe/task-manager-fullstack.git
-cd task-manager-fullstack
-(umask 077; test -e .env || printf 'DB_PASSWORD=%s\nJWT_SECRET=%s\n' "$(openssl rand -hex 24)" "$(openssl rand -hex 48)" > .env)
-docker compose up --build --wait
+git clone https://github.com/yusuftepe/brewdo-task-manager.git
+cd brewdo-task-manager
+```
+
+### Start Brewdo
+
+For a **new database**, generate local credentials once in the repository root. This preserves any existing `.env`.
+
+```sh
+if [ ! -e .env ]; then
+  (umask 077 && db=$(openssl rand -hex 24) && jwt=$(openssl rand -hex 48) &&
+    printf 'DB_PASSWORD=%s\nJWT_SECRET=%s\n' "$db" "$jwt" > .env)
+fi
+```
+
+For an **existing database**, keep the original `.env`. Changing `DB_PASSWORD` in the file alone does not update an existing database password.
+
+If you moved or renamed the project folder, check `docker compose ls -a` for the original [Compose project name](https://docs.docker.com/compose/how-tos/project-name/). Set `COMPOSE_PROJECT_NAME` to that name in your local `.env` so Compose reuses the same PostgreSQL volume.
+
+Run these commands from the repository root on each start.
+
+```sh
+docker compose up -d --build --wait
+docker compose ps
 ```
 
 Open [localhost:8088](http://localhost:8088) and choose **Kayıt Ol** to register. To try collaboration, register another account in a private window and add its email via **Üye ekle**. No email is sent.
 
-Nginx serves React and proxies `/api` to Spring Boot. Only the web port is published to the host, on loopback. The database uses a named volume. Run `docker compose down` to stop the stack and keep your data. Keep the same database password when restarting with an existing volume.
+Nginx serves React and proxies `/api` to Spring Boot. Only the web port is published to the host, on loopback. Use `docker compose logs --tail 60 api` to diagnose startup errors. Run [`docker compose down`](https://docs.docker.com/reference/cli/docker/compose/down/) to stop the stack and keep the database. Adding `-v` removes the database volume.
 
 ### Local development
 

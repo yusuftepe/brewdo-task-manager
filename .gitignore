@@ -29,3 +29,10 @@ replay_pid*
 !.env.example
 playwright-report/
 test-results/
+
+# IntelliJ IDEA
+.idea/
+*.iml
+
+# PostgreSQL backups
+*.dump
