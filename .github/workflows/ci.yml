@@ -67,14 +67,29 @@ jobs:
     runs-on: ubuntu-latest
     timeout-minutes: 10
     permissions:
+      contents: read
       pages: write
       id-token: write
     concurrency:
       group: pages
-      cancel-in-progress: false
+      # A slow older build must not evict a newer build waiting to deploy.
+      queue: max
     environment:
       name: github-pages
       url: ${{ steps.deployment.outputs.page_url }}
     steps:
+      - name: Check main after acquiring the Pages slot
+        id: head
+        env:
+          GH_TOKEN: ${{ github.token }}
+        shell: bash
+        run: |
+          latest=$(gh api "repos/$GITHUB_REPOSITORY/git/ref/heads/main" --jq '.object.sha')
+          if [[ "$latest" == "$GITHUB_SHA" ]]; then
+            echo "publish=true" >> "$GITHUB_OUTPUT"
+          else
+            echo "::notice::Skipping $GITHUB_SHA because main now points to $latest."
+          fi
       - id: deployment
+        if: steps.head.outputs.publish == 'true'
         uses: actions/deploy-pages@v4

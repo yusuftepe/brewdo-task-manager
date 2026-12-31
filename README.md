@@ -114,4 +114,6 @@ Example task body for POST or PUT. Use the membership `id` returned by the membe
 (cd task-manager-frontend && npm ci && npm run lint && npm run build && npm test)
 ```
 
-Local API tests use an isolated in-memory H2 database. The tests recreate their schema. Only point `BOARD_TEST_URL` at a disposable test database. Browser tests use Playwright with Google Chrome and start a temporary demo server. GitHub Actions runs the API suite with a disposable PostgreSQL service and checks the web build and browser flows. Successful runs on main publish the sample board to GitHub Pages.
+Local API tests use an isolated in-memory H2 database. The tests recreate their schema. Only point `BOARD_TEST_URL` at a disposable test database. Browser tests use Playwright with Google Chrome and start a temporary demo server. GitHub Actions runs the API suite with a disposable PostgreSQL service and checks the web build and browser flows.
+
+GitHub Pages deployments run one at a time after both test jobs pass. Each run checks the current tip of `main` when its turn arrives. If a newer commit has landed, the run skips publishing and leaves the live demo unchanged.
