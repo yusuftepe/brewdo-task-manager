@@ -14,6 +14,8 @@ import java.util.UUID;
 import static org.springframework.http.MediaType.APPLICATION_JSON;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.*;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.*;
+import com.yusuf.taskmanager.repository.UserRepository;
+import static org.junit.jupiter.api.Assertions.assertEquals;
 
 @SpringBootTest
 @TestPropertySource("classpath:/application-test.properties")
@@ -21,6 +23,7 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 class BoardFlowTests {
     @Autowired MockMvc mvc;
     @Autowired ObjectMapper mapper;
+    @Autowired UserRepository userRepository;
 
     private record Account(String email, String auth) {}
 
@@ -33,6 +36,7 @@ class BoardFlowTests {
                 .andExpect(jsonPath("$.name").value("Test User"))
                 .andExpect(jsonPath("$.password").doesNotHaveJsonPath());
         return mapper.writeValueAsString(Map.of("email", email, "password", password));
+
     }
 
     private Account account() throws Exception {
@@ -51,8 +55,96 @@ class BoardFlowTests {
     }
 
     @Test
-    void registrationOmitsPassword() throws Exception {
-        register("signup@example.test", UUID.randomUUID().toString());
+    void loginShouldBeCaseInsensitive() throws Exception {
+
+        String email = "yusuf@example.test";
+        String password = UUID.randomUUID().toString();
+
+        register(email, password);
+
+        String loginBody = mapper.writeValueAsString(
+                Map.of("email", "YUSUF@example.test",
+                        "password", password)
+        );
+        mvc.perform(post("/api/users/login")
+                        .contentType(APPLICATION_JSON)
+                        .content(loginBody))
+                .andExpect(status().isOk());
+    }
+
+    @Test
+    void registerShouldRejectDuplicateEmailIgnoringCase() throws Exception {
+
+        String password = UUID.randomUUID().toString();
+
+        register("ahmet@example.test", password);
+
+        String body = mapper.writeValueAsString(
+                Map.of(
+                        "name", "Ahmet",
+                        "email", "AHMET@example.test",
+                        "password", password
+                )
+        );
+
+        mvc.perform(post("/api/users/register")
+                        .contentType(APPLICATION_JSON)
+                        .content(body))
+                .andExpect(status().isConflict());
+    }
+
+    @Test
+    void registerShouldStoreEmailInLowercase() throws Exception {
+
+        String password = UUID.randomUUID().toString();
+
+        String body = mapper.writeValueAsString(
+                Map.of(
+                        "name", "Mehmet",
+                        "email", "MeHmEt@EXAMPLE.TEST",
+                        "password", password
+                )
+        );
+
+        String response = mvc.perform(post("/api/users/register")
+                        .contentType(APPLICATION_JSON)
+                        .content(body))
+                .andExpect(status().isCreated())
+                .andExpect(jsonPath("$.email").value("mehmet@example.test"))
+                .andReturn()
+                .getResponse()
+                .getContentAsString();
+
+        Long userId = mapper.readTree(response).get("id").asLong();
+
+        var savedUser = userRepository.findById(userId).orElseThrow();
+
+        assertEquals("mehmet@example.test", savedUser.getEmail());
+    }
+
+    @Test
+    void addMemberShouldBeCaseInsensitive() throws Exception {
+
+        Account owner = account();
+
+        register("ipek@example.test", UUID.randomUUID().toString());
+
+        String url = project(owner) + "/members";
+
+        String body = mapper.writeValueAsString(
+                Map.of(
+                        "email", "IPEK@example.test",
+                        "role", "MEMBER"
+                )
+        );
+
+        mvc.perform(post(url)
+                        .header("Authorization", owner.auth())
+                        .contentType(APPLICATION_JSON)
+                        .content(body))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.email").value("ipek@example.test"))
+                .andExpect(jsonPath("$.role").value("MEMBER"));
     }
 
     @Test
@@ -168,5 +260,10 @@ class BoardFlowTests {
         mvc.perform(options("/api/projects").header("Origin", "https://other.example.test")
                         .header("Access-Control-Request-Method", "GET"))
                 .andExpect(status().isForbidden());
+    }
+
+    @Test
+    void registrationOmitsPassword() throws Exception {
+        register("signup@example.test", UUID.randomUUID().toString());
     }
 }

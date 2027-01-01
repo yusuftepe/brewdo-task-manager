@@ -5,6 +5,7 @@ import com.yusuf.taskmanager.entity.ProjectMember;
 import com.yusuf.taskmanager.entity.ProjectMember.Role;
 import com.yusuf.taskmanager.entity.User;
 import com.yusuf.taskmanager.repository.*;
+import com.yusuf.taskmanager.util.EmailNormalizer;
 import lombok.RequiredArgsConstructor;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
@@ -13,6 +14,7 @@ import org.springframework.web.server.ResponseStatusException;
 import java.util.List;
 
 import static org.springframework.http.HttpStatus.*;
+
 
 @Service
 @RequiredArgsConstructor
@@ -82,7 +84,8 @@ public class ProjectService {
         if (owner.getRole() != Role.OWNER) {
             throw new ResponseStatusException(FORBIDDEN, "Yalnızca proje sahipleri üye ekleyebilir.");
         }
-        User candidate = users.findByEmail(newEmail)
+        String normalizedEmail = EmailNormalizer.normalize(newEmail);
+        User candidate = users.findByEmail(normalizedEmail)
                 .orElseThrow(() -> new ResponseStatusException(NOT_FOUND, "Bu e-posta ile kayıtlı bir kullanıcı yok."));
         if (members.findByUserAndProject(candidate, owner.getProject()).isPresent()) {
             throw new ResponseStatusException(CONFLICT, "Bu kullanıcı zaten projenin üyesi.");

@@ -8,6 +8,7 @@ import org.springframework.stereotype.Service;
 import org.springframework.web.server.ResponseStatusException;
 
 import static org.springframework.http.HttpStatus.*;
+import com.yusuf.taskmanager.util.EmailNormalizer;
 
 @Service
 public class UserService {
@@ -26,12 +27,13 @@ public class UserService {
         if (rawPassword.getBytes(java.nio.charset.StandardCharsets.UTF_8).length > 72) {
             throw new ResponseStatusException(BAD_REQUEST, "Şifre UTF-8 biçiminde 72 baytı aşamaz.");
         }
-        if (userRepository.findByEmail(email).isPresent()) {
+        String normalizedEmail = EmailNormalizer.normalize(email);
+        if (userRepository.findByEmail(normalizedEmail).isPresent()) {
             throw new ResponseStatusException(CONFLICT, "Bu email zaten kayıtlı");
         }
 
         User user = new User();
-        user.setEmail(email);
+        user.setEmail(normalizedEmail);
         user.setPassword(passwordEncoder.encode(rawPassword));
         user.setName(name.strip());
 
@@ -39,7 +41,8 @@ public class UserService {
     }
 
     public String login(String email, String rawPassword) {
-        User user = userRepository.findByEmail(email)
+        String normalizedEmail = EmailNormalizer.normalize(email);
+        User user = userRepository.findByEmail(normalizedEmail)
                 .orElseThrow(() -> new ResponseStatusException(UNAUTHORIZED, "Email veya şifre hatalı"));
 
         if (!passwordEncoder.matches(rawPassword, user.getPassword())) {
